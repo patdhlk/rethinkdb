@@ -59,9 +59,11 @@ def kill_tree(process):
 def run_test(binary, name, timeout):
     """Return None if the test passed, otherwise a (reason, output) pair."""
     # A file rather than a pipe: leftover worker processes cannot block us.
-    with tempfile.TemporaryFile() as log:
+    # Own working directory: some tests write files with fixed names there.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as cwd, \
+            tempfile.TemporaryFile() as log:
         process = subprocess.Popen(
-            [binary, "--gtest_filter=" + name], stdin=subprocess.DEVNULL,
+            [binary, "--gtest_filter=" + name], cwd=cwd, stdin=subprocess.DEVNULL,
             stdout=log, stderr=subprocess.STDOUT, start_new_session=os.name != "nt")
         try:
             code = process.wait(timeout=timeout)

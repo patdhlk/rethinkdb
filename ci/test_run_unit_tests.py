@@ -19,6 +19,8 @@ if name == "A.crash":
     os.abort()
 if name == "A.hang":
     time.sleep(60)
+if name.startswith("A.file"):
+    open("fixed-name", "x").close()
 """
 
 
@@ -70,6 +72,10 @@ class RunnerTest(unittest.TestCase):
             "A.\n  ok\n  crash", "# comment\nA.crash  # aborts\nA.ok\n")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("NOW PASSING A.ok", result.stdout)
+
+    def test_tests_do_not_share_a_working_directory(self):
+        result = self.run_script("A.\n  file1\n  file2")
+        self.assertEqual(result.returncode, 0, result.stdout)
 
     def test_empty_test_list_is_an_error(self):
         result = self.run_script("")
