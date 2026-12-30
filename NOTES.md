@@ -1,3 +1,26 @@
+# Release 2.4.5-p1 (unofficial)
+
+An unofficial build of RethinkDB 2.4.5 with backported fixes. It is not
+made or endorsed by the RethinkDB project. The data format is the same as
+in 2.4.5.
+
+The bundled third-party libraries are **not yet updated**. Builds that
+bundle OpenSSL, curl or zlib still contain the old versions.
+
+### API-breaking changes ###
+
+None.
+
+### Changes ###
+
+* Server
+  * Fix buffer overflow when parsing JSON strings, CVE-2016-4303 (#7163).
+    Only functions stored by versions before 2.1 use this parser.
+  * Reject JSON strings that end in the middle of an escape, which made the
+    same parser read past the end of its input
+  * Abort Raft requests when a server leaves the directory or its mailbox is
+    replaced (#7201)
+
 # Release 2.4.5 (Night of the Living Dead)
 
 Released around November 2025.
