@@ -3,7 +3,7 @@
 
 '''Lowering the number of replicas results in strange behavior'''
 
-from __future__ import print_function
+
 
 import os, sys, time
 
@@ -55,7 +55,7 @@ class ReplicaChangeRegrssion(rdb_unittest.RdbTestCase):
             if not os.path.exists(slaveDataPath):
                 break
         else:
-            raise Exception('File deletion had not happend after 5 seconds, file still exists at: %s' % slaveDataPath)
+            raise Exception('File deletion had not happened after 5 seconds, file still exists at: %s' % slaveDataPath)
         
         utils.print_with_time("Increasing replication factor again")
         self.table.reconfigure(shards=1, replicas=2).run(self.conn, noreply=True)
@@ -71,7 +71,7 @@ class ReplicaChangeRegrssion(rdb_unittest.RdbTestCase):
                     .count() \
                     .run(self.conn) == 1, "No backfill job found in `rethinkdb.jobs`."
                 break
-            except Exception, e:
+            except Exception as e:
                 last_error = e
             time.sleep(0.02)
         else:
