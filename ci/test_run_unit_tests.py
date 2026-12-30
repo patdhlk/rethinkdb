@@ -1,4 +1,4 @@
-"""Tests for run-unit-tests.py. Run with: python3 -m unittest discover -s ci"""
+"""Tests for run-unit-tests.py. Run with: uv run --no-project python -m unittest discover -s ci"""
 import importlib.util
 import os
 import stat

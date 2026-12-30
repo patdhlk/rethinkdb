@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
 """Run every gtest test in its own process and compare failures to a baseline.
 
 Separate processes mean one crash or hang cannot hide the remaining tests.
