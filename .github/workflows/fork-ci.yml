@@ -107,6 +107,11 @@ jobs:
           git clone -q https://github.com/rethinkdb/rethinkdb-python /tmp/python-driver
           git -C /tmp/python-driver checkout -q "$DRIVER_COMMIT"
           uv pip install --python /opt/venv/bin/python '/tmp/python-driver[all]'
+          # The driver needs a module generated from the protocol definition.
+          cd /tmp/python-driver
+          cp "$GITHUB_WORKSPACE/src/rdb_protocol/ql2.proto" rethinkdb/ql2.proto
+          /opt/venv/bin/python scripts/convert_protofile.py -l python \
+            -i rethinkdb/ql2.proto -o rethinkdb/ql2_pb2.py
       - name: Integration tests
         run: |
           chmod +x build/debug/rethinkdb
