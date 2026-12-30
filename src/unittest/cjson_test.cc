@@ -1,0 +1,26 @@
+#include <string>
+
+#include "cjson/cJSON.hpp"
+#include "unittest/gtest.hpp"
+
+namespace unittest {
+
+// CVE-2016-4303: a high surrogate followed by an incomplete \u escape made the
+// parser run past the buffer it had sized for the string.
+TEST(CJSONTest, TruncatedSurrogatePairIsRejected) {
+    std::string input = "\"\\ud800\\u\"" + std::string(4096, 'A') + "\"";
+    cJSON *json = cJSON_Parse(input.c_str());
+    EXPECT_EQ(nullptr, json);
+    if (json != nullptr) {
+        cJSON_Delete(json);
+    }
+}
+
+TEST(CJSONTest, ValidSurrogatePairIsDecoded) {
+    cJSON *json = cJSON_Parse("\"\\ud83d\\ude00\"");
+    ASSERT_NE(nullptr, json);
+    EXPECT_STREQ("\xF0\x9F\x98\x80", json->valuestring);
+    cJSON_Delete(json);
+}
+
+}  // namespace unittest
