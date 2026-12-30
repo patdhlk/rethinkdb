@@ -16,6 +16,7 @@ concurrency:
 env:
   UV_VERSION: "0.9.0"
   UV_PYTHON: "3.11"
+  EXPECTED_VERSION: "2.4.5-p1"
   TZ: UTC
 
 jobs:
@@ -60,13 +61,28 @@ jobs:
       - name: Unit tests
         if: matrix.config == 'debug'
         run: uv run --script ci/run-unit-tests.py build/debug/rethinkdb-unittest --baseline ci/baseline/linux.txt
+      - name: Fetch the official 2.4.4 build for the rollback check
+        if: ${{ !cancelled() }}
+        env:
+          STOCK_URL: https://download.rethinkdb.com/repository/ubuntu-jammy/pool/r/rethinkdb/rethinkdb_2.4.4~0jammy_amd64.deb
+          STOCK_SHA256: cf9f08be44e9ba781d12af21707dd3779baf5042da4ad6c631ef8317e1434909
+        run: |
+          curl -fsSL --retry 3 -o /tmp/stock.deb "$STOCK_URL"
+          echo "$STOCK_SHA256  /tmp/stock.deb" | sha256sum -c -
+          dpkg-deb -x /tmp/stock.deb /tmp/stock
       - name: Smoke test
         if: ${{ !cancelled() }}
-        run: uv run --locked ci/smoke.py build/${{ matrix.config }}/rethinkdb
+        run: |
+          uv run --locked ci/smoke.py build/${{ matrix.config }}/rethinkdb \
+            --expect-version "$EXPECTED_VERSION" --stock-binary /tmp/stock/usr/bin/rethinkdb
+      - name: Write checksums
+        run: cd build/${{ matrix.config }} && sha256sum rethinkdb | tee SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rethinkdb-linux-x64${{ matrix.config == 'debug' && '-debug' || '' }}
-          path: build/${{ matrix.config }}/rethinkdb
+          path: |
+            build/${{ matrix.config }}/rethinkdb
+            build/${{ matrix.config }}/SHA256SUMS
           if-no-files-found: error
 
   linux-integration:
