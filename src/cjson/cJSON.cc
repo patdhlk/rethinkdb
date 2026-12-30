@@ -234,7 +234,14 @@ static const char *parse_string(cJSON *item, const char *str)
     
     // Calculate approximate length first
     while (*end_ptr != '\"' && *end_ptr && ++len) {
-        if (*end_ptr++ == '\\') end_ptr++;  // Skip escaped quotes.
+        if (*end_ptr++ == '\\') {
+            if (!*end_ptr) {
+                // The input ends in the middle of an escape.
+                ep = str;
+                return 0;
+            }
+            end_ptr++;  // Skip escaped quotes.
+        }
     }
     
     // This is how long we need for the string, roughly.

@@ -16,6 +16,17 @@ TEST(CJSONTest, TruncatedSurrogatePairIsRejected) {
     }
 }
 
+// The string ends in the middle of an escape. The parser must stop at the
+// terminator instead of carrying on into whatever follows it in memory.
+TEST(CJSONTest, TrailingBackslashIsRejected) {
+    const char input[] = "\"abc\\\0def\"";
+    cJSON *json = cJSON_Parse(input);
+    EXPECT_EQ(nullptr, json);
+    if (json != nullptr) {
+        cJSON_Delete(json);
+    }
+}
+
 TEST(CJSONTest, ValidSurrogatePairIsDecoded) {
     cJSON *json = cJSON_Parse("\"\\ud83d\\ude00\"");
     ASSERT_NE(nullptr, json);
