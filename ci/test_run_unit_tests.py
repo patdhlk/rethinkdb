@@ -1,0 +1,81 @@
+"""Tests for run-unit-tests.py. Run with: python3 -m unittest discover -s ci"""
+import importlib.util
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "run-unit-tests.py")
+
+FAKE_GTEST = """#!{python}
+import os, sys, time
+if "--gtest_list_tests" in sys.argv:
+    print({listing!r})
+    sys.exit(0)
+name = [a for a in sys.argv if a.startswith("--gtest_filter=")][0].split("=", 1)[1]
+if name == "A.crash":
+    os.abort()
+if name == "A.hang":
+    time.sleep(60)
+"""
+
+
+def load_script():
+    spec = importlib.util.spec_from_file_location("run_unit_tests", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class ParsingTest(unittest.TestCase):
+    def test_parse_test_list(self):
+        m = load_script()
+        self.assertEqual(
+            m.parse_test_list("A.\n  one\n  two  # GetParam() = 1\nB.\n  x\n"),
+            ["A.one", "A.two", "B.x"])
+
+    def test_compare(self):
+        m = load_script()
+        self.assertEqual(
+            m.compare({"A.one", "A.two"}, {"A.two", "B.x"}), ({"A.one"}, {"B.x"}))
+
+
+@unittest.skipIf(os.name == "nt", "fake test binary needs a shebang")
+class RunnerTest(unittest.TestCase):
+    def run_script(self, listing, baseline=""):
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = os.path.join(tmp, "fake-gtest")
+            with open(binary, "w") as f:
+                f.write(FAKE_GTEST.format(python=sys.executable, listing=listing))
+            os.chmod(binary, os.stat(binary).st_mode | stat.S_IXUSR)
+            baseline_path = os.path.join(tmp, "baseline.txt")
+            with open(baseline_path, "w") as f:
+                f.write(baseline)
+            return subprocess.run(
+                [sys.executable, SCRIPT, binary, "--baseline", baseline_path,
+                 "--timeout", "2"],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=50)
+
+    def test_crash_and_hang_are_failures(self):
+        result = self.run_script("A.\n  ok\n  crash\n  hang")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("FAIL A.crash", result.stdout)
+        self.assertIn("FAIL A.hang", result.stdout)
+        self.assertNotIn("FAIL A.ok", result.stdout)
+
+    def test_baselined_failures_do_not_fail_the_run(self):
+        result = self.run_script(
+            "A.\n  ok\n  crash", "# comment\nA.crash  # aborts\nA.ok\n")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("NOW PASSING A.ok", result.stdout)
+
+    def test_empty_test_list_is_an_error(self):
+        result = self.run_script("")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("no tests found", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
