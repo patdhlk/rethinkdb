@@ -1,1 +1,4 @@
 # Unit tests known to fail on Linux with unmodified 2.4.5, one Suite.Test per line.
+# Race in the test: its short job can finish before the pool's interruption
+# arrives from another thread. Fails about 1 time in 6 under load.
+ExtProc.InterruptJobByPool
