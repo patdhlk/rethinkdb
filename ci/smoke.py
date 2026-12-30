@@ -59,6 +59,7 @@ class Server:
         self.directory = directory
         self.extra_args = list(extra_args)
         self.log_path = directory + ".log"
+        self.killed = False
 
     def __enter__(self):
         offset = free_port_offset(self.first_offset)
@@ -78,11 +79,12 @@ class Server:
         return self
 
     def __exit__(self, exc_type, exc, tb):
-        if self.process.poll() is None:
-            if exc_type is None:
-                self.stop()
-            else:
-                self.kill()
+        if exc_type is not None:
+            self.kill()
+        elif not self.killed:
+            if self.process.poll() is not None:
+                raise RuntimeError("server died with code %d" % self.process.returncode)
+            self.stop()
 
     def wait_until_listening(self):
         deadline = time.monotonic() + START_TIMEOUT
@@ -108,8 +110,12 @@ class Server:
         except subprocess.TimeoutExpired:
             self.kill()
             raise RuntimeError("server did not stop cleanly")
+        # Windows is exempt: its exit code after CTRL_BREAK is not established.
+        if os.name != "nt" and self.process.returncode != 0:
+            raise RuntimeError("server stopped with code %d" % self.process.returncode)
 
     def kill(self):
+        self.killed = True
         self.process.kill()
         self.process.wait()
 
@@ -128,10 +134,32 @@ def wait_for_table(conn, name="t"):
     r.table(name).wait(timeout=60).run(conn)
 
 
+def make_row(i):
+    # Values over 250 bytes are stored in separate blocks, so include some.
+    return {"id": i, "negated": -i, "payload": "%d-" % i + "x" * (5000 if i % 50 == 0 else 100)}
+
+
+def create_indexed_table(conn):
+    create_table(conn)
+    r.table("t").index_create("negated").run(conn)
+    r.table("t").index_wait("negated").run(conn)
+
+
 def insert_range(conn, start, count):
     result = r.table("t").insert(
-        [{"id": i, "payload": "x" * 100} for i in range(start, start + count)]).run(conn)
+        [make_row(i) for i in range(start, start + count)]).run(conn)
     expect_equal(count, result["inserted"])
+
+
+def expect_rows(conn, count):
+    """Check every document, read through the primary and the secondary index."""
+    r.table("t").index_wait("negated").run(conn)
+    expected = [make_row(i) for i in range(count)]
+    for index, rows in (("id", expected), ("negated", expected[::-1])):
+        actual = list(r.table("t").order_by(index=index).run(conn))
+        expect_equal(count, len(actual))
+        for want, got in zip(rows, actual):
+            expect_equal(want, got)
 
 
 def check_version(args, tmp):
@@ -144,12 +172,12 @@ def check_version(args, tmp):
 def check_restart(args, tmp):
     directory = os.path.join(tmp, "data")
     with Server(args, directory) as server, server.connect() as conn:
-        create_table(conn)
+        create_indexed_table(conn)
         insert_range(conn, 0, ROWS)
         conn.close(noreply_wait=False)
     with Server(args, directory) as server, server.connect() as conn:
         wait_for_table(conn)
-        expect_equal(ROWS, r.table("t").count().run(conn))
+        expect_rows(conn, ROWS)
 
 
 def check_kill(args, tmp):
@@ -250,17 +278,17 @@ def check_tls(args, tmp):
 def check_rollback(args, tmp):
     directory = os.path.join(tmp, "data")
     with Server(args, directory, binary=args.stock_binary) as server, server.connect() as conn:
-        create_table(conn)
+        create_indexed_table(conn)
         insert_range(conn, 0, ROWS)
         conn.close()
     with Server(args, directory) as server, server.connect() as conn:
         wait_for_table(conn)
-        expect_equal(ROWS, r.table("t").count().run(conn))
+        expect_rows(conn, ROWS)
         insert_range(conn, ROWS, ROWS)
         conn.close()
     with Server(args, directory, binary=args.stock_binary) as server, server.connect() as conn:
         wait_for_table(conn)
-        expect_equal(2 * ROWS, r.table("t").count().run(conn))
+        expect_rows(conn, 2 * ROWS)
 
 
 CHECKS = [
