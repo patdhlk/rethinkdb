@@ -337,6 +337,12 @@ static const char *parse_string(cJSON *item, const char *str)
         }
     }
     
+    if (ptr != end_ptr) {
+        // An escape sequence ran past the end of the string.
+        ep = str;
+        return 0;
+    }
+
     *ptr2 = 0;
     if (*ptr == '\"') ptr++;
     return ptr;

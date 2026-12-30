@@ -27,6 +27,23 @@ TEST(CJSONTest, TrailingBackslashIsRejected) {
     }
 }
 
+// An invalid second half of a surrogate pair must not move the parser past the
+// end of the string. Text after the terminator shows whether it did.
+TEST(CJSONTest, IncompleteSecondSurrogateIsRejected) {
+    const char *const inputs[] = {
+        "\"\\ud800\\uDC0\"",
+        "\"\\ud800\\uDC0\0\"",
+        "\"\\ud800\\u123\\\\\0\"",
+    };
+    for (const char *input : inputs) {
+        cJSON *json = cJSON_Parse(input);
+        EXPECT_EQ(nullptr, json) << input;
+        if (json != nullptr) {
+            cJSON_Delete(json);
+        }
+    }
+}
+
 TEST(CJSONTest, ValidSurrogatePairIsDecoded) {
     cJSON *json = cJSON_Parse("\"\\ud83d\\ude00\"");
     ASSERT_NE(nullptr, json);

@@ -16,8 +16,8 @@ None.
 * Server
   * Fix buffer overflow when parsing JSON strings, CVE-2016-4303 (#7163).
     Only functions stored by versions before 2.1 use this parser.
-  * Reject JSON strings that end in the middle of an escape, which made the
-    same parser read past the end of its input
+  * Reject JSON strings with an incomplete escape or surrogate pair, which
+    still made the same parser read past the end of its input after #7163
   * Abort Raft requests when a server leaves the directory or its mailbox is
     replaced (#7201)
 
