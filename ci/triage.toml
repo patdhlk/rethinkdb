@@ -7,21 +7,21 @@
 component = "openssl"
 ids = ["CVE-2026-120664"]
 reason = "Only affects programs whose verify callback accepts all errors. RethinkDB sets no callback (command_line.cc). Remove this entry with the update to OpenSSL 3.5.11."
-accepted_by = ""
+accepted_by = "Patrick Dahlke"
 date = 2026-12-31
 
 [[finding]]
 component = "protobuf"
 ids = ["CVE-2024-7254", "CVE-2026-0994"]
 reason = "The first is in the Java library, the second in the Python library. We use the C++ library."
-accepted_by = ""
+accepted_by = "Patrick Dahlke"
 date = 2026-12-31
 
 [[finding]]
 component = "boost"
 ids = ["CVE-2016-9840"]
 reason = "This is a flaw in zlib 1.2.8. We build only Boost's headers and its system library, which do not contain zlib."
-accepted_by = ""
+accepted_by = "Patrick Dahlke"
 date = 2026-12-31
 
 [[finding]]
@@ -33,26 +33,26 @@ ids = [
   "GHSA-q42p-pg8m-cqh6",
 ]
 reason = "These need a template from an attacker, or the compiler. The admin page contains only our own precompiled templates and the runtime without a compiler."
-accepted_by = ""
+accepted_by = "Patrick Dahlke"
 date = 2026-12-31
 
 [[finding]]
 component = "underscore"
 ids = ["CVE-2021-23358", "CVE-2026-27601"]
 reason = "The admin page never calls _.template. Backbone compares query results with _.isEqual, so extremely deep nested data can at most crash the browser tab that shows it, not the server."
-accepted_by = ""
+accepted_by = "Patrick Dahlke"
 date = 2026-12-31
 
 [[finding]]
 component = "moment"
 ids = ["CVE-2022-24785", "CVE-2017-18214"]
 reason = "The first is in moment.locale() on Node.js servers, which the admin page never calls. The second needs a crafted date string, but the page only passes times from the server itself."
-accepted_by = ""
+accepted_by = "Patrick Dahlke"
 date = 2026-12-31
 
 [[finding]]
 component = "elliptic"
 ids = ["GHSA-vjh7-7g9h-fjfh", "CVE-2020-13822"]
 reason = "Only there because the build tool packs all of Node's crypto module. The admin page never signs anything or checks signatures."
-accepted_by = ""
+accepted_by = "Patrick Dahlke"
 date = 2026-12-31
