@@ -372,7 +372,8 @@ git_clone_tag () {
 # Download a file
 geturl () {
     if [[ -n "${CURL:-}" ]]; then
-        $CURL --silent -S --fail --location "$1" -o "$2"
+        # Without a limit, a stalled download would hang the build forever.
+        $CURL --silent -S --fail --location --retry 3 --speed-limit 1000 --speed-time 60 "$1" -o "$2"
     else
         ${WGET:-wget} --quiet --output-document="$2" "$1"
     fi
