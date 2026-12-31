@@ -397,11 +397,31 @@ def expect_tls_greeting(port, cert, version):
         expect_equal(True, json.loads(greeting[:-1])["success"])
 
 
-def check_tls_weak_key(args, tmp):
-    require_tls_support(args)
+def require_openssl_3_2(args):
     match = re.search(r"OpenSSL (\d+)\.(\d+)", version_output(args.binary))
     if not match or tuple(map(int, match.groups())) < (3, 2):
         raise Skip("needs OpenSSL 3.2 or later")
+
+
+def check_tls_weak_ca(args, tmp):
+    """The server starts with a weak CA but refuses its clients, so it must warn."""
+    require_tls_support(args)
+    require_openssl_3_2(args)
+    for name, bits, warns in (("weak", 1024, True), ("strong", 2048, False)):
+        ca_dir = os.path.join(tmp, name)
+        os.mkdir(ca_dir)
+        ca, _ = make_certificate(ca_dir, bits)
+        cert, key = make_certificate(tmp)
+        directory = os.path.join(tmp, name + " data")
+        with Server(args, directory, tls_args(cert, key) + ["--driver-tls-ca", ca]):
+            pass
+        with open(directory + ".log", encoding="utf-8", errors="replace") as f:
+            expect_equal(warns, any(ca in line and "2048" in line for line in f))
+
+
+def check_tls_weak_key(args, tmp):
+    require_tls_support(args)
+    require_openssl_3_2(args)
     cert, key = make_certificate(tmp, bits=1024)
     directory = os.path.join(tmp, "data")
     try:
@@ -465,6 +485,7 @@ CHECKS = [
     ("http_tls", check_http_tls, None),
     ("tls", check_tls, None),
     ("tls_weak_key", check_tls_weak_key, None),
+    ("tls_weak_ca", check_tls_weak_ca, None),
     ("password", check_password, "stock_binary"),
     ("rollback", check_rollback, "stock_binary"),
 ]

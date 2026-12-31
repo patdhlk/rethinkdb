@@ -841,6 +841,33 @@ bool load_tls_key_and_cert(
     return true;
 }
 
+bool load_tls_ca(SSL_CTX *tls_ctx, const std::string &ca_file) {
+    if (!SSL_CTX_load_verify_locations(tls_ctx, ca_file.c_str(), nullptr)) {
+        ERR_print_errors_fp(stderr);
+        return false;
+    }
+
+#if OPENSSL_VERSION_NUMBER >= 0x10100000L
+    // OpenSSL only checks the CA's key when a peer connects, and then refuses the peer.
+    // 112 bits of security, which is 2048 bits for RSA, are required from level 2.
+    if (SSL_CTX_get_security_level(tls_ctx) >= 2) {
+        STACK_OF(X509_OBJECT) *objects =
+            X509_STORE_get0_objects(SSL_CTX_get_cert_store(tls_ctx));
+        for (int i = 0; i < sk_X509_OBJECT_num(objects); ++i) {
+            X509 *cert = X509_OBJECT_get0_X509(sk_X509_OBJECT_value(objects, i));
+            EVP_PKEY *key = cert == nullptr ? nullptr : X509_get0_pubkey(cert);
+            if (key != nullptr && EVP_PKEY_security_bits(key) < 112) {
+                logWRN("The CA certificate file '%s' contains a key that is too short. "
+                       "TLS connections that depend on it will be refused. RSA keys "
+                       "need at least 2048 bits.", ca_file.c_str());
+                break;
+            }
+        }
+    }
+#endif
+    return true;
+}
+
 bool configure_web_tls(
     const std::map<std::string, options::values_t> &opts, SSL_CTX *web_tls) {
     optional<std::string> key_file = get_optional_option(opts, "--http-tls-key");
@@ -878,8 +905,7 @@ bool configure_driver_tls(
     }
 
     if (ca_file) {
-        if (!SSL_CTX_load_verify_locations(driver_tls, ca_file->c_str(), nullptr)) {
-            ERR_print_errors_fp(stderr);
+        if (!load_tls_ca(driver_tls, *ca_file)) {
             return false;
         }
 
@@ -909,8 +935,7 @@ bool configure_cluster_tls(
         return false;
     }
 
-    if (!SSL_CTX_load_verify_locations(cluster_tls, ca_file->c_str(), nullptr)) {
-        ERR_print_errors_fp(stderr);
+    if (!load_tls_ca(cluster_tls, *ca_file)) {
         return false;
     }
 
