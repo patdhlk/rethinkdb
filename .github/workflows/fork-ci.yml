@@ -201,10 +201,20 @@ jobs:
       - name: Unit tests
         if: matrix.config == 'Debug'
         run: uv run --script ci/run-unit-tests.py build/Debug_x64/rethinkdb-unittest.exe --baseline ci/baseline/windows.txt
+      - name: Fetch the official 2.4.4 build for the rollback check
+        if: ${{ !cancelled() }}
+        env:
+          STOCK_URL: https://download.rethinkdb.com/repository/raw/windows/rethinkdb-2.4.4.zip
+          STOCK_SHA256: dbc33855ac5d2a983f2e8f617cddfa3a8b7305c62dff84ff6127d0e2885835ee
+        run: |
+          Invoke-WebRequest $env:STOCK_URL -OutFile C:\stock.zip
+          if ((Get-FileHash C:\stock.zip).Hash -ne $env:STOCK_SHA256) { throw "bad stock checksum" }
+          Expand-Archive C:\stock.zip C:\stock
       - name: Smoke test
         if: ${{ !cancelled() }}
         run: >
           uv run --locked ci/smoke.py build/${{ matrix.config }}_x64/rethinkdb.exe
+          --stock-binary C:\stock\rethinkdb-2.4.4\rethinkdb.exe
           --expect-version $env:EXPECTED_VERSION --expect-libraries $env:BUNDLED_LIBRARIES
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
