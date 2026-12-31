@@ -2,9 +2,11 @@
 # rethinkdb:2.4.4-bookworm-slim. The build context holds only rethinkdb.deb.
 FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 
+# The base image leaves out most documents, but the licence texts have to stay.
 # The upgrade brings security fixes that are newer than the base image.
 RUN --mount=type=bind,source=rethinkdb.deb,target=/tmp/rethinkdb.deb \
-    apt-get update \
+    echo 'path-include=/usr/share/doc/rethinkdb/*' > /etc/dpkg/dpkg.cfg.d/zz-rethinkdb \
+    && apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         ca-certificates /tmp/rethinkdb.deb \

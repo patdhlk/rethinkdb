@@ -36,6 +36,7 @@ OFFICIAL_SHA256 = {
 }
 PASSWORD = "machine secret"
 START_TIMEOUT = 60
+LICENCES_EXIST = "zcat -f /usr/share/doc/rethinkdb/THIRD-PARTY-LICENSES.txt* | grep -q Boost"
 
 
 def docker(*args, check=True, stdin=""):
@@ -134,6 +135,7 @@ def download_official(directory):
 # Debian's tools only start and stop services if an init system runs.
 MACHINE_IMAGE = "rdb-check-machine"
 MACHINE_DOCKERFILE = """FROM %s
+RUN rm -f /etc/dpkg/dpkg.cfg.d/docker
 RUN apt-get update && apt-get install -y --no-install-recommends systemd-sysv && rm -f /usr/sbin/policy-rc.d
 CMD ["/sbin/init"]
 """ % BASE_IMAGE
@@ -170,6 +172,7 @@ def check_deb(args, tmp):
         if args.expect_version != OFFICIAL_VERSION:
             container.sh(ranking % OFFICIAL_VERSION)
         container.sh("apt-get install -y -q /new.deb")
+        container.sh(LICENCES_EXIST)
         # Nobody restarts the service here: the package has to do it.
         expect_state(container, ca, args.expect_version, smoke.ROWS)
         expect_equal(INSTANCE.strip(), container.sh("cat /etc/rethinkdb/instances.d/machine.conf"))
@@ -221,6 +224,7 @@ def check_image(args, tmp):
 
     # The plain command, without a start script.
     with Container(args.image) as container:
+        container.sh(LICENCES_EXIST)
         deadline = time.monotonic() + START_TIMEOUT
         while "Server ready" not in docker("logs", container.name):
             if time.monotonic() > deadline:
