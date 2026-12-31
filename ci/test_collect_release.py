@@ -42,6 +42,20 @@ class CollectReleaseTest(unittest.TestCase):
         with open(os.path.join(self.out, "SHA256SUMS")) as f:
             self.assertEqual([line.split("  ")[1].strip() for line in f], names)
 
+    def test_notes_of_this_version_only(self):
+        text = "# Release 2 (x)\n\nnew\n\n# Release 1\n\nold\n"
+        self.assertEqual(collect_release.notes("2", text), "new\n")
+        with self.assertRaisesRegex(ValueError, "NOTES.md"):
+            collect_release.notes("3", text)
+        with self.assertRaisesRegex(ValueError, "long"):
+            collect_release.notes("2", "# Release 2\n" + "x" * 125000)
+
+    def test_real_notes(self):
+        with open(os.path.join(collect_release.REPOSITORY, "VERSION.OVERRIDE")) as f:
+            version = f.read().strip()
+        with open(os.path.join(collect_release.REPOSITORY, "NOTES.md"), encoding="utf-8") as f:
+            self.assertIn("OpenSSL", collect_release.notes(version, f.read()))
+
     def test_missing_file_wrong_checksum_and_missing_checksum_are_errors(self):
         name = "rethinkdb-2.4.5-p2-windows-x64.zip"
         self.add(name, b"changed", checksum="0" * 64)

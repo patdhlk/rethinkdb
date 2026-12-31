@@ -51,8 +51,7 @@ jobs:
           for artifact in rethinkdb-windows-x64 rethinkdb-debian-x64; do
             gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n "$artifact" -D "artifacts/$artifact"
           done
-          uv run --script ci/collect_release.py "$version" artifacts release
-          cp NOTES.md notes.md
+          uv run --script ci/collect_release.py "$version" artifacts release notes.md
           (cd release && sha256sum -c SHA256SUMS && ls -l)
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"

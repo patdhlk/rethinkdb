@@ -7,7 +7,11 @@
 import argparse
 import hashlib
 import os
+import re
 import shutil
+
+REPOSITORY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MAX_NOTES = 120000  # GitHub refuses 125000 characters and more.
 
 
 def file_names(version):
@@ -20,6 +24,18 @@ def file_names(version):
         prefix + "-image.cdx.json",
         prefix + "-debian12-amd64.deb",
     ])
+
+
+def notes(version, text):
+    """The section about this version in NOTES.md, without its heading."""
+    match = re.search(r"^# Release %s\b(?![-.])[^\n]*\n(.*?)(?=^# Release |\Z)" % re.escape(version),
+                      text, re.M | re.S)
+    if not match:
+        raise ValueError("NOTES.md has no section for %s" % version)
+    section = match.group(1).strip() + "\n"
+    if len(section) > MAX_NOTES:
+        raise ValueError("the notes for %s are too long" % version)
+    return section
 
 
 def collect(version, source, out):
@@ -48,8 +64,13 @@ def main():
     parser.add_argument("version")
     parser.add_argument("source")
     parser.add_argument("out")
+    parser.add_argument("notes", help="file to write the release notes to")
     args = parser.parse_args()
+    with open(os.path.join(REPOSITORY, "NOTES.md"), encoding="utf-8") as f:
+        section = notes(args.version, f.read())
     collect(args.version, args.source, args.out)
+    with open(args.notes, "w", encoding="utf-8") as f:
+        f.write(section)
 
 
 if __name__ == "__main__":
