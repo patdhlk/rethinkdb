@@ -142,7 +142,7 @@ jobs:
 
   windows:
     name: Windows ${{ matrix.config }}
-    # windows-2022 has Visual Studio 2022 and SDK 10.0.19041.0, which the build needs.
+    # windows-2022 has Visual Studio 2022 with MSVC v143, which the build needs.
     runs-on: windows-2022
     timeout-minutes: 180
     strategy:
@@ -164,16 +164,6 @@ jobs:
           version: ${{ env.UV_VERSION }}
       - name: Test the CI scripts
         run: uv run --no-project python -m unittest discover -s ci
-      - name: Install MSVC v141
-        run: |
-          $vs = "C:\Program Files\Microsoft Visual Studio\2022\Enterprise"
-          $setup = "C:\Program Files (x86)\Microsoft Visual Studio\Installer\setup.exe"
-          $p = Start-Process -Wait -PassThru -FilePath $setup -ArgumentList @(
-            'modify', '--installPath', "`"$vs`"", '--quiet', '--norestart', '--nocache',
-            '--add', 'Microsoft.VisualStudio.Component.VC.v141.x86.x64')
-          Write-Host "installer exit code $($p.ExitCode)"
-          Get-ChildItem "$vs\VC\Tools\MSVC"
-          if (-not (Test-Path "$vs\VC\Tools\MSVC\14.16*")) { throw "MSVC v141 is missing" }
       - name: Install Premake
         run: |
           Invoke-WebRequest https://github.com/premake/premake-core/releases/download/v5.0.0/premake-5.0.0-windows.zip -OutFile premake.zip
