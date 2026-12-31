@@ -1,3 +1,30 @@
+# Release 2.4.5-p2 (unofficial)
+
+An unofficial build of RethinkDB 2.4.5 with updated third-party libraries.
+It is not made or endorsed by the RethinkDB project. The data format is the
+same as in 2.4.5.
+
+### API-breaking changes ###
+
+* Builds that bundle OpenSSL, such as the Windows build, now refuse TLS
+  certificates with RSA keys shorter than 2048 bits. **Check your
+  certificates before you update.** The server does not start with such a
+  certificate. Replace the certificate. Until then, `--tls-ciphers
+  "EECDH+AESGCM:@SECLEVEL=1"` makes the server accept 1024-bit keys.
+
+### Changes ###
+
+* Bundled libraries. Linux packages that use the libraries of the
+  distribution are not affected.
+  * OpenSSL 3.0.7 to 3.5.10
+  * curl 7.82.0 to 8.24.0
+  * zlib 1.2.11 to 1.4
+* Server
+  * Show the versions of OpenSSL, zlib and curl in `rethinkdb --version`
+  * Say which TLS certificate was refused, and why
+* Build
+  * Build on Windows with Visual Studio 2022 and MSVC v143
+
 # Release 2.4.5-p1 (unofficial)
 
 An unofficial build of RethinkDB 2.4.5 with backported fixes. It is not

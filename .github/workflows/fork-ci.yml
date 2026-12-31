@@ -16,7 +16,9 @@ concurrency:
 env:
   UV_VERSION: "0.9.0"
   UV_PYTHON: "3.11"
-  EXPECTED_VERSION: "2.4.5-p1"
+  EXPECTED_VERSION: "2.4.5-p2"
+  # The versions that our own recipes build, on Windows and in the bundled Linux job.
+  BUNDLED_LIBRARIES: "OpenSSL 3.5.10, zlib 1.4, curl 8.24.0"
   TZ: UTC
 
 jobs:
@@ -35,7 +37,6 @@ jobs:
           - config: bundled
             build: release
             fetch: --fetch zlib --fetch openssl --fetch curl
-            libraries: OpenSSL 3.5.10, zlib 1.4, curl 8.24.0
     defaults:
       run:
         shell: bash
@@ -80,7 +81,7 @@ jobs:
       - name: Smoke test
         if: ${{ !cancelled() }}
         env:
-          LIBRARIES: ${{ matrix.libraries }}
+          LIBRARIES: ${{ matrix.config == 'bundled' && env.BUNDLED_LIBRARIES || '' }}
         run: |
           uv run --locked ci/smoke.py build/${{ matrix.build }}/rethinkdb \
             --expect-version "$EXPECTED_VERSION" --expect-libraries "$LIBRARIES" \
@@ -202,7 +203,9 @@ jobs:
         run: uv run --script ci/run-unit-tests.py build/Debug_x64/rethinkdb-unittest.exe --baseline ci/baseline/windows.txt
       - name: Smoke test
         if: ${{ !cancelled() }}
-        run: uv run --locked ci/smoke.py build/${{ matrix.config }}_x64/rethinkdb.exe
+        run: >
+          uv run --locked ci/smoke.py build/${{ matrix.config }}_x64/rethinkdb.exe
+          --expect-version $env:EXPECTED_VERSION --expect-libraries $env:BUNDLED_LIBRARIES
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rethinkdb-windows-x64${{ matrix.config == 'Debug' && '-debug' || '' }}
