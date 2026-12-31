@@ -11,12 +11,15 @@ Python stays below 3.12, which removed ssl.match_hostname; the driver uses it.
 import argparse
 import concurrent.futures
 import contextlib
+import gzip
 import http.server
 import json
 import os
 import re
 import signal
 import socket
+import ssl
+import struct
 import subprocess
 import sys
 import tempfile
@@ -50,6 +53,10 @@ def free_port_offset(first):
                 continue
             return offset
     raise RuntimeError("no free port range")
+
+
+class Skip(Exception):
+    pass
 
 
 class Server:
@@ -162,17 +169,20 @@ def expect_rows(conn, count):
             expect_equal(want, got)
 
 
+def version_output(binary):
+    return subprocess.run([binary, "--version"], stdout=subprocess.PIPE,
+                          check=True, timeout=60).stdout.decode("utf-8", "replace")
+
+
 def check_version(args, tmp):
-    output = subprocess.run([args.binary, "--version"], stdout=subprocess.PIPE,
-                            check=True, timeout=60).stdout.decode("utf-8", "replace")
+    output = version_output(args.binary)
     if not re.search(r"rethinkdb %s\s" % re.escape(args.expect_version), output):
         raise AssertionError("expected version %s, got %r" % (args.expect_version, output))
 
 
 def check_libraries(args, tmp):
-    output = subprocess.run([args.binary, "--version"], stdout=subprocess.PIPE,
-                            check=True, timeout=60).stdout.decode("utf-8", "replace")
-    lines = [line for line in output.splitlines() if line.startswith("Libraries: ")]
+    lines = [line for line in version_output(args.binary).splitlines()
+             if line.startswith("Libraries: ")]
     expect_equal(1, len(lines))
     print(lines[0], flush=True)
     if args.expect_libraries:
@@ -243,15 +253,15 @@ def check_json(args, tmp):
             expect_equal("\U0001F600", r.json('"\\ud83d\\ude00"').run(conn))
 
 
-def check_http(args, tmp):
-    body = {"hello": "world"}
-
+@contextlib.contextmanager
+def web_server(respond, tls_files=None):
+    """Serve GET requests with respond(handler), which returns (status, headers, body)."""
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
-            data = json.dumps(body).encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(data)))
+            status, headers, data = respond(self)
+            self.send_response(status)
+            for name, value in dict(headers, **{"Content-Length": str(len(data))}).items():
+                self.send_header(name, value)
             self.end_headers()
             self.wfile.write(data)
 
@@ -259,30 +269,144 @@ def check_http(args, tmp):
             pass
 
     web = http.server.ThreadingHTTPServer((HOST, 0), Handler)
+    if tls_files:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(*tls_files)
+        web.socket = context.wrap_socket(web.socket, server_side=True)
     threading.Thread(target=web.serve_forever, daemon=True).start()
     try:
-        with Server(args, os.path.join(tmp, "data")) as server:
-            with server.connect() as conn:
-                url = "http://%s:%d/" % (HOST, web.server_port)
-                expect_equal(body, r.http(url).run(conn))
+        yield "%s://localhost:%d/" % ("https" if tls_files else "http", web.server_port)
     finally:
         web.shutdown()
+        web.server_close()
 
 
-def check_tls(args, tmp):
+BODY = {"hello": "world"}
+JSON_HEADERS = {"Content-Type": "application/json"}
+
+
+def respond_json(handler):
+    return 200, JSON_HEADERS, json.dumps(BODY).encode()
+
+
+def check_http(args, tmp):
+    with web_server(respond_json) as url, Server(args, os.path.join(tmp, "data")) as server:
+        with server.connect() as conn:
+            expect_equal(BODY, r.http(url).run(conn))
+
+
+def check_http_encoding(args, tmp):
+    """A redirect to a response that is compressed if the server asks for that."""
+    encodings = []
+
+    def respond(handler):
+        if handler.path == "/":
+            return 302, {"Location": "/final"}, b""
+        status, headers, data = respond_json(handler)
+        encodings.append(handler.headers.get("Accept-Encoding", ""))
+        if "gzip" in encodings[-1]:
+            return status, dict(headers, **{"Content-Encoding": "gzip"}), gzip.compress(data)
+        return status, headers, data
+
+    with web_server(respond) as url, Server(args, os.path.join(tmp, "data")) as server:
+        with server.connect() as conn:
+            expect_equal(BODY, r.http(url).run(conn))
+    print("r.http accepts encodings: %r" % encodings, flush=True)
+    # curl on Windows is built without zlib.
+    if os.name != "nt" and "gzip" not in encodings[0]:
+        raise AssertionError("r.http no longer asks for gzip")
+
+
+def check_http_tls(args, tmp):
+    cert, key = make_certificate(tmp)
+    with web_server(respond_json, (cert, key)) as url, \
+            Server(args, os.path.join(tmp, "data")) as server, server.connect() as conn:
+        try:
+            r.http(url).run(conn)
+        except r.errors.ReqlNonExistenceError as error:
+            print("untrusted certificate: %s" % str(error).splitlines()[0], flush=True)
+        else:
+            raise AssertionError("r.http accepted an untrusted certificate")
+        expect_equal(BODY, r.http(url, verify=False).run(conn))
+
+
+def make_certificate(tmp, bits=2048):
     key, cert = os.path.join(tmp, "key.pem"), os.path.join(tmp, "cert.pem")
     config = os.path.join(tmp, "openssl.cnf")
     with open(config, "w") as f:
         f.write("[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n"
                 "[dn]\nCN=localhost\n"
                 "[ext]\nsubjectAltName=DNS:localhost\nbasicConstraints=CA:TRUE\n")
-    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:%d" % bits, "-nodes",
                     "-days", "2", "-config", config, "-keyout", key, "-out", cert],
                    check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    tls_args = ["--driver-tls-key", key, "--driver-tls-cert", cert]
-    with Server(args, os.path.join(tmp, "data"), tls_args) as server:
+    return cert, key
+
+
+def tls_args(cert, key):
+    return ["--driver-tls-key", key, "--driver-tls-cert", cert]
+
+
+def check_tls(args, tmp):
+    cert, key = make_certificate(tmp)
+    with Server(args, os.path.join(tmp, "data"), tls_args(cert, key)) as server:
         with server.connect(host="localhost", ssl={"ca_certs": cert}) as conn:
             expect_equal(1, r.expr(1).run(conn))
+        for version in (ssl.TLSVersion.TLSv1_2, ssl.TLSVersion.TLSv1_3):
+            expect_tls_greeting(server.port, cert, version)
+
+
+def expect_tls_greeting(port, cert, version):
+    """Use exactly this TLS version, and check that the server speaks its protocol."""
+    context = ssl.create_default_context(cafile=cert)
+    context.minimum_version = context.maximum_version = version
+    with socket.create_connection((HOST, port), timeout=30) as raw, \
+            context.wrap_socket(raw, server_hostname="localhost") as conn:
+        conn.sendall(struct.pack("<L", 0x34c2bdc3))  # protocol V1_0
+        greeting = b""
+        while not greeting.endswith(b"\0"):
+            data = conn.recv(4096)
+            if not data:
+                raise AssertionError("connection closed after %r" % greeting)
+            greeting += data
+        expect_equal(True, json.loads(greeting[:-1])["success"])
+
+
+def check_tls_weak_key(args, tmp):
+    match = re.search(r"OpenSSL (\d+)\.(\d+)", version_output(args.binary))
+    if not match or tuple(map(int, match.groups())) < (3, 2):
+        raise Skip("needs OpenSSL 3.2 or later")
+    cert, key = make_certificate(tmp, bits=1024)
+    directory = os.path.join(tmp, "data")
+    try:
+        with Server(args, directory, tls_args(cert, key)):
+            pass
+    except RuntimeError as error:
+        if "server exited with code" not in str(error) or str(error).endswith(" 0"):
+            raise
+    else:
+        raise AssertionError("the server accepted a 1024-bit key")
+    with open(directory + ".log", encoding="utf-8", errors="replace") as f:
+        if "key too small" not in f.read():
+            raise AssertionError("the server does not say why it refused the key")
+
+
+def check_password(args, tmp):
+    """Password hashes must work in both directions between stock and this build."""
+    for name, creator, user in (("old", args.stock_binary, args.binary),
+                                ("new", args.binary, args.stock_binary)):
+        directory = os.path.join(tmp, name)
+        with Server(args, directory, binary=creator) as server, server.connect() as conn:
+            r.db("rethinkdb").table("users").insert(
+                {"id": "hmi", "password": "secret"}).run(conn)
+        with Server(args, directory, binary=user) as server:
+            server.connect(user="hmi", password="secret").close()
+            try:
+                server.connect(user="hmi", password="wrong").close()
+            except r.errors.ReqlAuthError:
+                pass
+            else:
+                raise AssertionError("a wrong password was accepted")
 
 
 def check_rollback(args, tmp):
@@ -309,7 +433,11 @@ CHECKS = [
     ("changefeed", check_changefeed, None),
     ("json", check_json, None),
     ("http", check_http, None),
+    ("http_encoding", check_http_encoding, None),
+    ("http_tls", check_http_tls, None),
     ("tls", check_tls, None),
+    ("tls_weak_key", check_tls_weak_key, None),
+    ("password", check_password, "stock_binary"),
     ("rollback", check_rollback, "stock_binary"),
 ]
 
@@ -324,16 +452,18 @@ def server_logs(tmp):
 
 
 def run_check(args, index, check):
-    """Return an empty string on success, otherwise the failure details."""
+    """Return the result (OK, SKIP or FAIL) and the details."""
     args = argparse.Namespace(**vars(args), first_offset=(index + 1) * PORTS_PER_CHECK)
     # The space is deliberate: Windows paths often contain one.
     with tempfile.TemporaryDirectory(prefix="rdb smoke ",
                                      ignore_cleanup_errors=True) as tmp:
         try:
             check(args, tmp)
-            return ""
+            return "OK", ""
+        except Skip as reason:
+            return "SKIP", "%s\n" % reason
         except Exception:
-            return traceback.format_exc() + server_logs(tmp)
+            return "FAIL", traceback.format_exc() + server_logs(tmp)
 
 
 def main():
@@ -356,10 +486,9 @@ def main():
                 continue
             futures[pool.submit(run_check, args, index, check)] = name
         for future in concurrent.futures.as_completed(futures):
-            details = future.result()
-            failures += bool(details)
-            print("%s %s\n%s" % ("FAIL" if details else "OK", futures[future], details),
-                  end="", flush=True)
+            result, details = future.result()
+            failures += result == "FAIL"
+            print("%s %s\n%s" % (result, futures[future], details), end="", flush=True)
     return 1 if failures else 0
 
 
