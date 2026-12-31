@@ -38,7 +38,8 @@ lf='
 try_files () {
     for file in "$@"; do
         if [[ -n "$file" && -f "$file" ]]; then
-            try_version "$(cat $file)"
+            # Git may check the file out with Windows line endings
+            try_version "$(tr -d "\r" < "$file")"
         fi
     done
 }
