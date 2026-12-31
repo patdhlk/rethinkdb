@@ -6,10 +6,21 @@ same as in 2.4.5.
 
 ### API-breaking changes ###
 
-* Linux builds that bundle OpenSSL now refuse TLS certificates with RSA keys
-  shorter than 2048 bits. **Check your certificates before you update.** The server does not start with such a
-  certificate. Replace the certificate. Until then, `--tls-ciphers
-  "EECDH+AESGCM:@SECLEVEL=1"` makes the server accept 1024-bit keys.
+* Linux builds that bundle OpenSSL now need TLS keys of at least 2048 bits
+  (RSA) or 224 bits (elliptic curves). **Check these files before you
+  update:**
+  * Server certificates: the server does not start with a weaker key.
+  * CA certificates (`--driver-tls-ca`, `--cluster-tls-ca`): the server
+    starts and logs a warning, but refuses the clients or servers whose
+    certificates depend on that CA.
+  * Client certificates: the server refuses the client.
+  * `--tls-dhparams` files: the server does not start with less than 2048
+    bits.
+
+  Replace weak files. Until then, `--tls-ciphers "EECDH+AESGCM:@SECLEVEL=1"`
+  makes the server accept 1024-bit server certificates again.
+* On Windows, `r.http` now needs TLS 1.2 or later for `https` addresses.
+  Before, it also accepted TLS 1.0 and 1.1.
 
 ### Changes ###
 
@@ -23,6 +34,7 @@ same as in 2.4.5.
 * Server
   * Show the versions of OpenSSL, zlib and curl in `rethinkdb --version`
   * Say which TLS certificate was refused, and why
+  * Warn at startup about CA certificates with keys that are too short
 * Build
   * Build on Windows with Visual Studio 2022 and MSVC v143
 
