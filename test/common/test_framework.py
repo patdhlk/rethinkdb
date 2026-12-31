@@ -333,13 +333,15 @@ class TestRunner(object):
             if self.abort_fast:
                 self.aborting = True
         if status != 'STARTED':
-            with self.running as running:
-                del(running[id])
             if status not in ['SUCCESS', 'KILLED']:
                 self.view.tell('CANCEL', self.repeat - id[1] - 1)
                 self.failed_set.add(name)
             self.semaphore.release()
         self.view.tell(status, name, **args)
+        if status != 'STARTED':
+            # Only now, because the run ends when no test is left here
+            with self.running as running:
+                del(running[id])
 
     def count_running(self):
         with self.running as running:
@@ -640,11 +642,15 @@ class TestProcess(object):
         self.process.join(self.timeout + 5)
         if self.terminate_thread:
             self.terminate_thread.join()
+        # Process.start() in another thread also reaps finished children. Until it has stored
+        # the exit code, is_alive() is wrong about them, so wait until it is done.
+        with stdout_fork_lock:
+            alive = self.process.is_alive()
         if self.gracefull_kill:
             with open(join(self.dir, "killed"), "a") as file:
                 file.write("Test killed")
             self.runner.tell(TestRunner.KILLED, self.id, self)
-        elif self.process.is_alive():
+        elif alive:
             self.terminate()
             self.terminate_thread.join()
             self.write_fail_message("Test failed to exit after timeout of %d seconds" % self.timeout)
