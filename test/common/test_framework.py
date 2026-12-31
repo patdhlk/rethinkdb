@@ -374,7 +374,8 @@ class TextView(object):
 
     def tell(self, event, name, **args):
         if event not in ['STARTED', 'CANCEL']:
-            print(self.format_event(event, name, **args))
+            with stdout_fork_lock:
+                print(self.format_event(event, name, **args))
 
     def format_event(self, str, name, error=None):
         if str == 'LOG':
@@ -533,9 +534,10 @@ class TermView(TextView):
         self.show_status()
 
     def flush(self):
-        sys.stdout.write(self.buffer)
-        self.buffer = ''
-        sys.stdout.flush()
+        with stdout_fork_lock:
+            sys.stdout.write(self.buffer)
+            self.buffer = ''
+            sys.stdout.flush()
 
 # Lock access to an object with a lock
 class Locked(object):
@@ -553,6 +555,12 @@ class Locked(object):
     def copy(self):
         with self as value:
             return value.copy()
+
+# Held while forking and while writing to stdout. A child that is forked while another
+# thread holds the lock inside sys.stdout inherits that lock locked, and then hangs forever
+# when it flushes stdout on exit. Process.start() flushes stdout too, so forks also have to
+# exclude each other.
+stdout_fork_lock = threading.Lock()
 
 # Run a single test in a separate process
 class TestProcess(object):
@@ -627,7 +635,8 @@ class TestProcess(object):
     def supervise(self):
         read_pipe, write_pipe = multiprocessing.Pipe(False)
         self.process = multiprocessing.Process(target=self.run, args=[write_pipe], name="subprocess:" + self.name)
-        self.process.start()
+        with stdout_fork_lock:
+            self.process.start()
         self.process.join(self.timeout + 5)
         if self.terminate_thread:
             self.terminate_thread.join()
