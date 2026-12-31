@@ -212,7 +212,7 @@ void minidir_write_manager_t<reader_id_t, key_t, value_t>::on_reader_change(
 
         /* Send initial values to the new reader */
         values->read_all([&](const key_t &key, const value_t *value) {
-            this->spawn_update(link_data, key, make_optional(*value));
+            this->spawn_update(link_data, key, optional<value_t>(*value));
         });
     } else {
         /* Remove the entry in the link map. Unfortunately, we don't know which peer it's
@@ -243,8 +243,10 @@ void minidir_write_manager_t<reader_id_t, key_t, value_t>::spawn_update(
     auto_drainer_t::lock_t keepalive = drainer.lock();
     coro_t::spawn_sometime([this, keepalive /* important to capture */, bcard, link_id,
             write_token, key, value] {
+        typedef typename minidir_bcard_t<key_t, value_t>::update_message_t msg_t;
         send(mailbox_manager, bcard.update_mailbox,
-             {mailbox_manager->get_me(), link_id, write_token, false, make_optional(key), value});
+             msg_t{mailbox_manager->get_me(), link_id, write_token, false,
+                   optional<key_t>(key), value});
     });
 }
 
@@ -257,9 +259,10 @@ void minidir_write_manager_t<reader_id_t, key_t, value_t>::spawn_closing_link(
     auto_drainer_t::lock_t keepalive = drainer.lock();
     coro_t::spawn_sometime([this, keepalive /* important to capture */, bcard, link_id,
             write_token] {
+        typedef typename minidir_bcard_t<key_t, value_t>::update_message_t msg_t;
         send(mailbox_manager, bcard.update_mailbox,
-             {mailbox_manager->get_me(), link_id, write_token, true, optional<key_t>(),
-              optional<value_t>()});
+             msg_t{mailbox_manager->get_me(), link_id, write_token, true,
+                   optional<key_t>(), optional<value_t>()});
     });
 }
 

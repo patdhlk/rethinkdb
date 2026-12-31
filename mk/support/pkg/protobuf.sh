@@ -41,7 +41,7 @@ pkg_install-windows () {
     pkg_copy_src_to_build
 
     rm -rf "$build_dir/cmake"/{CMakeCache.txt,CMakeFiles}
-    in_dir "$build_dir/cmake" "$CMAKE" -G "Visual Studio 17 2022" -T "v141" -A "$PLATFORM" -DCMAKE_INSTALL_PREFIX=../out -DCMAKE_BUILD_TYPE="$CONFIGURATION" -Dprotobuf_BUILD_TESTS=OFF
+    in_dir "$build_dir/cmake" "$CMAKE" -G "Visual Studio 17 2022" -T "v143" -A "$PLATFORM" -DCMAKE_INSTALL_PREFIX=../out -DCMAKE_BUILD_TYPE="$CONFIGURATION" -Dprotobuf_BUILD_TESTS=OFF
     in_dir "$build_dir/cmake" "$CMAKE" --build . --config "$CONFIGURATION"
     in_dir "$build_dir/cmake" "$CMAKE" --build . --config "$CONFIGURATION" --target install
 
