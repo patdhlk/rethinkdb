@@ -169,6 +169,16 @@ def check_version(args, tmp):
         raise AssertionError("expected version %s, got %r" % (args.expect_version, output))
 
 
+def check_libraries(args, tmp):
+    output = subprocess.run([args.binary, "--version"], stdout=subprocess.PIPE,
+                            check=True, timeout=60).stdout.decode("utf-8", "replace")
+    lines = [line for line in output.splitlines() if line.startswith("Libraries: ")]
+    expect_equal(1, len(lines))
+    print(lines[0], flush=True)
+    if args.expect_libraries:
+        expect_equal("Libraries: " + args.expect_libraries, lines[0])
+
+
 def check_restart(args, tmp):
     directory = os.path.join(tmp, "data")
     with Server(args, directory) as server, server.connect() as conn:
@@ -293,6 +303,7 @@ def check_rollback(args, tmp):
 
 CHECKS = [
     ("version", check_version, "expect_version"),
+    ("libraries", check_libraries, None),
     ("restart", check_restart, None),
     ("kill", check_kill, None),
     ("changefeed", check_changefeed, None),
@@ -329,6 +340,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("binary", type=os.path.abspath)
     parser.add_argument("--expect-version")
+    parser.add_argument("--expect-libraries",
+                        help='for example "OpenSSL 3.5.10, zlib 1.4, curl 8.24.0"')
     parser.add_argument("--stock-binary", type=os.path.abspath,
                         help="official 2.4.x binary for the rollback check")
     parser.add_argument("--jobs", type=int, default=4)

@@ -49,7 +49,10 @@
 #include <utility>
 #include <vector>
 
+#include <curl/curl.h>
+#include <openssl/crypto.h>
 #include <re2/re2.h>
+#include <zlib.h>
 
 #include "arch/io/disk.hpp"
 #include "arch/io/openssl.hpp"
@@ -438,8 +441,23 @@ std::string uname_msr() {
 }
 #endif
 
+// The versions in use at run time, which can differ from the ones at build time when
+// the libraries are linked dynamically.
+std::string library_versions() {
+#if OPENSSL_VERSION_NUMBER < 0x10100000L
+    std::string openssl = SSLeay_version(SSLEAY_VERSION);
+#else
+    std::string openssl = OpenSSL_version(OPENSSL_VERSION);
+#endif
+    // Drop the release date: "OpenSSL 3.5.10 1 Dec 2026"
+    openssl = openssl.substr(0, openssl.find(' ', openssl.find(' ') + 1));
+    return openssl + ", zlib " + zlibVersion()
+        + ", curl " + curl_version_info(CURLVERSION_NOW)->version;
+}
+
 void print_version_message() {
     printf("%s\n", RETHINKDB_VERSION_STR);
+    printf("Libraries: %s\n", library_versions().c_str());
 
 #ifdef _WIN32
     printf("%s", windows_version_string().c_str());
