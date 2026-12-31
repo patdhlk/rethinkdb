@@ -10,6 +10,7 @@ components.json has the rest, and the code that was copied into this repository.
 """
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -24,6 +25,8 @@ SHARED_LICENCES = {
     "MIT": "as printed at the end of this file",
     "Apache-2.0": "as in the COPYRIGHT file of RethinkDB",
     "BSD-3-Clause": "as printed for re2, with this copyright holder instead of Google",
+    "LGPL-2.1-or-later": "https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt, "
+                         "on Debian also in /usr/share/common-licenses/LGPL-2.1",
 }
 
 # The names in "rethinkdb --version", ours, and those of the Debian packages.
@@ -52,6 +55,30 @@ def package_version(package):
     return versions[0]
 
 
+def fingerprint(path):
+    """Hash a file, or all files below a directory, in this repository."""
+    full = os.path.join(REPOSITORY, path)
+    files = [full] if os.path.isfile(full) else [
+        os.path.join(folder, name) for folder, _, names in os.walk(full) for name in names]
+    if not files:
+        raise ValueError("%s has no files" % path)
+    digest = hashlib.sha256()
+    for name in sorted(os.path.relpath(f, REPOSITORY).replace(os.sep, "/") for f in files):
+        with open(os.path.join(REPOSITORY, name), "rb") as f:
+            digest.update(("%s\n%s\n" % (name, hashlib.sha256(f.read()).hexdigest())).encode())
+    return digest.hexdigest()
+
+
+def check_copied_code(data):
+    """Its versions are written by hand, so every change needs a look at the list."""
+    for path, expected in data["copied_code"].items():
+        actual = fingerprint(path)
+        if actual != expected:
+            raise ValueError(
+                "%s changed. Check its entries in ci/components.json, then set its "
+                "copied_code value to %s" % (path, actual))
+
+
 def component(entry):
     version = entry.get("version") or package_version(entry["package"])
     result = {
@@ -78,6 +105,7 @@ def components(platform, data=None):
     if known != package_scripts():
         raise ValueError("components.json and mk/support/pkg differ: %s"
                          % ", ".join(sorted(known ^ package_scripts())))
+    check_copied_code(data)
     return [component(c) for c in data["components"] if platform in c["platforms"]]
 
 
@@ -115,6 +143,15 @@ def mit_text():
     return "\n".join(lines[1:]).strip()
 
 
+def comment_with(path, words):
+    """The block comment in a source file that contains these words."""
+    with open(os.path.join(REPOSITORY, path), encoding="utf-8") as f:
+        for text in re.findall(r"/\*(.*?)\*/", f.read(), re.S):
+            if words in text:
+                return "\n".join(line.strip().lstrip("*").strip() for line in text.splitlines())
+    raise ValueError("%s has no comment with %r" % (path, words))
+
+
 def licences(platform, external):
     """The licence texts of everything compiled in. external has the unpacked sources."""
     texts, notices = [], []
@@ -129,6 +166,9 @@ def licences(platform, external):
                 external, "%s_%s" % (entry["package"], version), entry["license_file"])
             with open(path, encoding="utf-8", errors="replace") as f:
                 texts.append("%s\n%s\n%s\n\n%s" % ("=" * 78, title, "=" * 78, f.read().strip()))
+        elif "license_comment" in entry:
+            texts.append("%s\n%s\n%s\n\n%s" % ("=" * 78, title, "=" * 78, comment_with(
+                entry["license_comment"], entry["supplier"]).strip()))
         else:
             notices.append("%s\n    Terms: %s" % (title, SHARED_LICENCES[entry["license"]]))
     rule = "=" * 78

@@ -51,6 +51,26 @@ class ComponentsTest(unittest.TestCase):
             sbom.components("windows", data)
 
 
+class CopiedCodeTest(unittest.TestCase):
+    def test_known_copied_code_is_listed(self):
+        found = by_name(sbom.components("windows"))
+        self.assertEqual(found["http_parser"]["version"], "2.3.0")
+        for name in ("sha1", "less", "jquery.lightbox_me", "jquery.color", "datejs"):
+            self.assertIn(name, found)
+        # The page has two versions of this library.
+        self.assertEqual(
+            {c["version"] for c in sbom.components("windows") if c["name"] == "handlebars"},
+            {"1.0.0", "3.0.1"})
+
+    def test_changed_copied_code_is_an_error(self):
+        data = copy.deepcopy(sbom.load_data())
+        for path in ("src/cjson", "src/gen/web_assets.cc", "src/http/http_parser.cc"):
+            self.assertIn(path, data["copied_code"])
+        data["copied_code"]["src/cjson"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "src/cjson"):
+            sbom.components("windows", data)
+
+
 class DocumentTest(unittest.TestCase):
     def test_document(self):
         document = sbom.document("windows", "2.4.5-p2")
@@ -99,6 +119,7 @@ class LicencesTest(unittest.TestCase):
         self.assertIn("terms of openssl", text)
         self.assertNotIn("terms of jemalloc", text)
         self.assertIn("jquery 1.7.2, MIT, copyright jQuery", text)
+        self.assertIn("Copyright (c) 2011, Micael Hildenborg", text)
         self.assertIn("Permission is hereby granted, free of charge", text)
 
     def test_missing_text_is_an_error(self):
@@ -108,7 +129,7 @@ class LicencesTest(unittest.TestCase):
 
     def test_every_licence_without_its_own_text_is_covered(self):
         for c in sbom.load_data()["components"]:
-            if "license_file" not in c:
+            if "license_file" not in c and "license_comment" not in c:
                 self.assertIn(c["license"], sbom.SHARED_LICENCES)
 
 

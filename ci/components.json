@@ -144,6 +144,41 @@
       "check_by_hand": "Copy in src/rdb_protocol/geo/karney."
     },
     {
+      "name": "http_parser",
+      "version": "2.3.0",
+      "license": "MIT",
+      "supplier": "Joyent",
+      "purl": "pkg:github/nodejs/http-parser@v{version}",
+      "cpe": "cpe:2.3:a:nodejs:http-parser:{version}:*:*:*:*:*:*:*",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "license_comment": "src/http/http_parser.cc"
+    },
+    {
+      "name": "sha1",
+      "version": "2011",
+      "license": "BSD-3-Clause",
+      "supplier": "Micael Hildenborg",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "check_by_hand": "A few functions in src/containers/uuid.cc, used only to derive IDs.",
+      "license_comment": "src/containers/uuid.cc"
+    },
+    {
+      "name": "glibc-swapcontext",
+      "version": "unknown",
+      "license": "LGPL-2.1-or-later",
+      "supplier": "Free Software Foundation",
+      "platforms": [
+        "linux"
+      ],
+      "check_by_hand": "Changed code in src/arch/runtime/context_switching.cc."
+    },
+    {
       "name": "jquery",
       "version": "1.7.2",
       "license": "MIT",
@@ -336,10 +371,79 @@
         "linux"
       ],
       "part": "admin page"
+    },
+    {
+      "name": "handlebars",
+      "version": "1.0.0",
+      "license": "MIT",
+      "supplier": "Yehuda Katz",
+      "purl": "pkg:npm/handlebars@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
+    },
+    {
+      "name": "less",
+      "version": "1.1.4",
+      "license": "Apache-2.0",
+      "supplier": "Alexis Sellier",
+      "purl": "pkg:npm/less@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
+    },
+    {
+      "name": "jquery.lightbox_me",
+      "version": "2.3",
+      "license": "Apache-2.0",
+      "supplier": "Buck Wilson",
+      "purl": "pkg:npm/jquery.lightbox_me@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
+    },
+    {
+      "name": "jquery.color",
+      "version": "2011",
+      "license": "MIT",
+      "supplier": "John Resig",
+      "purl": "pkg:npm/jquery.color@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
+    },
+    {
+      "name": "datejs",
+      "version": "1.0-alpha1",
+      "license": "MIT",
+      "supplier": "Coolite Inc.",
+      "purl": "pkg:npm/datejs@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
     }
   ],
   "not_shipped": {
     "gtest": "Only used by the unit tests.",
     "libidn": "Not used by any of our builds."
+  },
+  "copied_code": {
+    "src/cjson": "e5b97b44481b279c96a7df377c99ed53e9440ccade15193720d587b872a4c89c",
+    "src/rapidjson": "e830d6f7cd29d0134f0c3497c6d822c11707a1dee5e8c960133df74989c3d451",
+    "src/rdb_protocol/geo/s2": "6da3e4479bbd65bdb695d3e6b215a2f70579d33d6b4f6707949a3aa96bcd94b8",
+    "src/rdb_protocol/geo/karney": "3b4d0e0760083aea71e71689acd776d565030238c0d21dd5924c64c8d2b378d2",
+    "src/http/http_parser.cc": "3dcd1ab41477fa943c806411dd18e02d6758d0a9b61669eba7d930253fbff68c",
+    "src/http/http_parser.hpp": "e98671595f99d6d131303bd34fb56876c735d6b390c593c05015bf5576aa4193",
+    "src/gen/web_assets.cc": "3b0d5243c144d890120bc81935f11f10a0021be4b6cb2caf29fab777b9a9dca7"
   }
 }
