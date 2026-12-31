@@ -1,0 +1,58 @@
+# High and critical findings that do not affect our builds, for ci/scan.py.
+# Every entry needs the name of the person who accepts it. Without a name it is a
+# proposal, and the scan keeps failing. Do not describe real problems here, because
+# this file is public: those go into a private security advisory.
+
+[[finding]]
+component = "openssl"
+ids = ["CVE-2026-120664"]
+reason = "Only affects programs whose verify callback accepts all errors. RethinkDB sets no callback (command_line.cc). Remove this entry with the update to OpenSSL 3.5.11."
+accepted_by = ""
+date = 2026-12-31
+
+[[finding]]
+component = "protobuf"
+ids = ["CVE-2024-7254", "CVE-2026-0994"]
+reason = "The first is in the Java library, the second in the Python library. We use the C++ library."
+accepted_by = ""
+date = 2026-12-31
+
+[[finding]]
+component = "boost"
+ids = ["CVE-2016-9840"]
+reason = "This is a flaw in zlib 1.2.8. We build only Boost's headers and its system library, which do not contain zlib."
+accepted_by = ""
+date = 2026-12-31
+
+[[finding]]
+component = "handlebars"
+ids = [
+  "CVE-2019-19919", "CVE-2019-20920", "CVE-2021-23369", "CVE-2021-23383",
+  "CVE-2026-33937", "CVE-2026-33940", "CVE-2026-33941", "CVE-2026-106445",
+  "GHSA-2cf5-4w76-r9qv", "GHSA-g9r4-xpmj-mj65", "GHSA-q2c6-c6pm-g3gh",
+  "GHSA-q42p-pg8m-cqh6",
+]
+reason = "These need a template from an attacker, or the compiler. The admin page contains only our own precompiled templates and the runtime without a compiler."
+accepted_by = ""
+date = 2026-12-31
+
+[[finding]]
+component = "underscore"
+ids = ["CVE-2021-23358", "CVE-2026-27601"]
+reason = "The admin page never calls _.template, and never passes data from outside to _.flatten or _.isEqual."
+accepted_by = ""
+date = 2026-12-31
+
+[[finding]]
+component = "moment"
+ids = ["CVE-2022-24785", "CVE-2017-18214"]
+reason = "The first is in moment.locale() on Node.js servers, which the admin page never calls. The second needs a crafted date string, but the page only passes times from the server itself."
+accepted_by = ""
+date = 2026-12-31
+
+[[finding]]
+component = "elliptic"
+ids = ["GHSA-vjh7-7g9h-fjfh", "CVE-2020-13822"]
+reason = "Only there because the build tool packs all of Node's crypto module. The admin page never signs anything or checks signatures."
+accepted_by = ""
+date = 2026-12-31
