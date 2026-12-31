@@ -65,7 +65,9 @@ def fingerprint(path):
     digest = hashlib.sha256()
     for name in sorted(os.path.relpath(f, REPOSITORY).replace(os.sep, "/") for f in files):
         with open(os.path.join(REPOSITORY, name), "rb") as f:
-            digest.update(("%s\n%s\n" % (name, hashlib.sha256(f.read()).hexdigest())).encode())
+            # Git may check out text files with other line ends on Windows.
+            data = f.read().replace(b"\r\n", b"\n")
+        digest.update(("%s\n%s\n" % (name, hashlib.sha256(data).hexdigest())).encode())
     return digest.hexdigest()
 
 

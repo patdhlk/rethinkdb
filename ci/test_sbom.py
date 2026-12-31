@@ -62,6 +62,17 @@ class CopiedCodeTest(unittest.TestCase):
             {c["version"] for c in sbom.components("windows") if c["name"] == "handlebars"},
             {"1.0.0", "3.0.1"})
 
+    def test_windows_line_ends_do_not_count_as_a_change(self):
+        with tempfile.TemporaryDirectory(dir=sbom.REPOSITORY) as tmp:
+            path = os.path.join(tmp, "file.cc")
+            results = []
+            for data in (b"a\nb\n", b"a\r\nb\r\n", b"a\nc\n"):
+                with open(path, "wb") as f:
+                    f.write(data)
+                results.append(sbom.fingerprint(os.path.relpath(path, sbom.REPOSITORY)))
+        self.assertEqual(results[0], results[1])
+        self.assertNotEqual(results[0], results[2])
+
     def test_changed_copied_code_is_an_error(self):
         data = copy.deepcopy(sbom.load_data())
         for path in ("src/cjson", "src/gen/web_assets.cc", "src/http/http_parser.cc"):
