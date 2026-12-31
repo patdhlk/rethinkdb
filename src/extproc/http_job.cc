@@ -528,8 +528,12 @@ void set_default_opts(CURL *curl_handle,
     exc_setopt(curl_handle, CURLOPT_HEADERDATA, &curl_data, "HEADER DATA");
 
     // Only allow http protocol
+#if LIBCURL_VERSION_NUM >= 0x075500
+    exc_setopt(curl_handle, CURLOPT_PROTOCOLS_STR, "http,https", "PROTOCOLS");
+#else
     exc_setopt(curl_handle, CURLOPT_PROTOCOLS,
                CURLPROTO_HTTP | CURLPROTO_HTTPS, "PROTOCOLS");
+#endif
 
     // Make curl send http/1.1 requests, not http/2 or http/3.  The
     // sole reason is because we only support parsing for http/1.1

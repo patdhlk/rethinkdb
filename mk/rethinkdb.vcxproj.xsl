@@ -152,7 +152,7 @@
           <Link>
             <GenerateDebugInformation>true</GenerateDebugInformation>
             <SubSystem>Console</SubSystem>
-            <AdditionalDependencies>dbghelp.lib;iphlpapi.lib;WS2_32.lib;winmm.lib;curl.lib;libprotobuf.lib;re2.lib;zlib.lib;libcrypto.lib;libssl.lib;quickjs.lib;Crypt32.lib;Wldap32.lib;Normaliz.lib;<xsl:if test="@configuration = 'Debug'">gtest.lib;</xsl:if>%(AdditionalDependencies);
+            <AdditionalDependencies>dbghelp.lib;iphlpapi.lib;WS2_32.lib;winmm.lib;curl.lib;libprotobuf.lib;re2.lib;zlib.lib;libcrypto.lib;libssl.lib;quickjs.lib;Crypt32.lib;Normaliz.lib;bcrypt.lib;secur32.lib;advapi32.lib;<xsl:if test="@configuration = 'Debug'">gtest.lib;</xsl:if>%(AdditionalDependencies);
             </AdditionalDependencies>
             <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
             <AdditionalOptions>

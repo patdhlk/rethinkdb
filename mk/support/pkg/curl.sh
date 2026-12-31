@@ -1,8 +1,8 @@
 
-version=7.82.0
+version=8.24.0
 
-src_url=http://curl.haxx.se/download/curl-$version.tar.bz2
-src_url_sha256=46d9a0400a33408fd992770b04a44a7434b3036f2e8089ac28b57573d59d371f
+src_url=https://github.com/curl/curl/releases/download/curl-${version//./_}/curl-$version.tar.gz
+src_url_sha256=879678355aba249bff88332d297dae28c606dbd435720faa52d166c2abf15ef4
 
 pkg_configure () {
     local prefix
@@ -19,7 +19,7 @@ pkg_configure () {
         ssl_option="--with-openssl"
     fi
 
-    in_dir "$build_dir" ./configure --prefix="$prefix" --without-gnutls --without-nghttp2 --without-ngtcp2 --without-nghttp3 "$ssl_option" --without-librtmp --disable-ldap --disable-shared ${configure_flags:-}
+    in_dir "$build_dir" ./configure --prefix="$prefix" --without-gnutls --without-nghttp2 --without-ngtcp2 --without-nghttp3 "$ssl_option" --without-libpsl --without-libidn2 --without-brotli --without-zstd --without-libssh2 --without-libgsasl --disable-ldap --disable-docs --disable-shared ${configure_flags:-}
 }
 
 pkg_install-include () {
@@ -37,25 +37,18 @@ pkg_install-include-windows () {
 pkg_install-windows () {
     pkg_copy_src_to_build
 
-    local flags out_config out_suffix machine
-    if [[ "$DEBUG" = 1 ]]; then
-        flags=DEBUG=yes
-        out_config=debug
-        out_suffix=_debug
-    else
-        flags=
-        out_config=release
-        out_suffix=
-    fi
-    case "$PLATFORM" in
-        Win32) machine=x86 ;;
-        x64) machine=x64 ;;
-    esac
+    rm -rf "$build_dir"/{CMakeCache.txt,CMakeFiles}
+    # Schannel makes r.http trust the certificates that Windows trusts.
+    in_dir "$build_dir" "$CMAKE" -G "Visual Studio 17 2022" -T "v143" -A "$PLATFORM" \
+        -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DBUILD_CURL_EXE=OFF \
+        -DBUILD_TESTING=OFF -DBUILD_LIBCURL_DOCS=OFF -DBUILD_MISC_DOCS=OFF -DENABLE_CURL_MANUAL=OFF \
+        -DCURL_STATIC_CRT=ON -DCMAKE_DEBUG_POSTFIX= \
+        -DCURL_USE_SCHANNEL=ON -DUSE_WIN32_IDN=ON -DCURL_DISABLE_LDAP=ON \
+        -DCURL_ZLIB=OFF -DCURL_BROTLI=OFF -DCURL_ZSTD=OFF -DUSE_NGHTTP2=OFF \
+        -DCURL_USE_LIBPSL=OFF -DCURL_USE_LIBSSH2=OFF .
+    in_dir "$build_dir" "$CMAKE" --build . --config "$CONFIGURATION" --target libcurl_static
 
-    in_dir "$build_dir/winbuild" with_vs_env \
-      nmake /f Makefile.vc mode=static MACHINE=$machine RTLIBCFG=static $flags
-
-    cp "$build_dir/builds/libcurl-vc-$machine-$out_config-static-ipv6-sspi-schannel/lib/libcurl_a${out_suffix}.lib" "$windows_deps_libs/curl.lib"
+    cp "$build_dir/lib/$CONFIGURATION/libcurl.lib" "$windows_deps_libs/curl.lib"
 }
 
 pkg_install () {
@@ -72,7 +65,7 @@ pkg_install () {
 
 pkg_depends () {
     if [[ "$OS" != Windows ]]; then
-        local deps='libidn zlib'
+        local deps='zlib'
         if will_fetch openssl; then
             echo $deps openssl
         else
@@ -97,7 +90,6 @@ pkg_link-flags () {
     for flag in $flags; do
         case "$flag" in
             -lz)      out `pkg link-flags zlib z` ;;
-            -lidn)    out `pkg link-flags libidn idn` ;;
             -lssl)    out_openssl ssl ;;
             -lcrypto) out_openssl crypto ;;
             -ldl)     dl_libs=-ldl;; # Linking may fail if -ldl isn't last
