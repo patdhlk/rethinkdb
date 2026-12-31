@@ -37,6 +37,10 @@ same as in 2.4.5.
   * Warn at startup about CA certificates with keys that are too short
 * Build
   * Build on Windows with Visual Studio 2022 and MSVC v143
+* Files
+  * A Windows zip, a Debian 12 package and a container image (x64). The package and
+    the image use OpenSSL, curl and zlib from Debian, not the versions above
+  * A list of the included software (SBOM) for each of them, and licence texts
 
 # Release 2.4.5-p1 (unofficial)
 
