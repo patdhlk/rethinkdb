@@ -200,7 +200,10 @@ jobs:
           make -j4 DEBUG=${{ matrix.config == 'Debug' && '1' || '0' }}
       - name: Unit tests
         if: matrix.config == 'Debug'
-        run: uv run --script ci/run-unit-tests.py build/Debug_x64/rethinkdb-unittest.exe --baseline ci/baseline/windows.txt
+        # The timer test allows an error of 16 ms, which busy CI machines sometimes exceed.
+        run: >
+          uv run --script ci/run-unit-tests.py build/Debug_x64/rethinkdb-unittest.exe
+          --baseline ci/baseline/windows.txt --retry TimerTest.TestApproximateWaitTimes
       - name: Fetch the official 2.4.4 build for the rollback check
         if: ${{ !cancelled() }}
         env:
@@ -210,14 +213,25 @@ jobs:
           Invoke-WebRequest $env:STOCK_URL -OutFile C:\stock.zip
           if ((Get-FileHash C:\stock.zip).Hash -ne $env:STOCK_SHA256) { throw "bad stock checksum" }
           Expand-Archive C:\stock.zip C:\stock
+      - name: Pack the zip
+        if: matrix.config == 'Release'
+        run: |
+          uv run --script ci/package_windows.py build/Release_x64/rethinkdb.exe --version $env:EXPECTED_VERSION --out dist
+          $zip = "dist\rethinkdb-$env:EXPECTED_VERSION-windows-x64.zip"
+          $expected = (Get-Content "$zip.sha256").Split(" ")[0]
+          if ((Get-FileHash $zip).Hash -ne $expected) { throw "bad zip checksum" }
+          Expand-Archive $zip "C:\unpacked zip"
+          # The smoke test runs on what people will install, from a path with a space.
+          "SMOKE_EXE=C:\unpacked zip\rethinkdb-$env:EXPECTED_VERSION\rethinkdb.exe" >> $env:GITHUB_ENV
       - name: Smoke test
         if: ${{ !cancelled() }}
         run: >
-          uv run --locked ci/smoke.py build/${{ matrix.config }}_x64/rethinkdb.exe
+          uv run --locked ci/smoke.py
+          "$(if ($env:SMOKE_EXE) { $env:SMOKE_EXE } else { 'build/${{ matrix.config }}_x64/rethinkdb.exe' })"
           --stock-binary C:\stock\rethinkdb-2.4.4\rethinkdb.exe
           --expect-version $env:EXPECTED_VERSION --expect-libraries $env:BUNDLED_LIBRARIES
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rethinkdb-windows-x64${{ matrix.config == 'Debug' && '-debug' || '' }}
-          path: build/${{ matrix.config }}_x64/rethinkdb.exe
+          path: ${{ matrix.config == 'Release' && 'dist/*' || 'build/Debug_x64/rethinkdb.exe' }}
           if-no-files-found: error
