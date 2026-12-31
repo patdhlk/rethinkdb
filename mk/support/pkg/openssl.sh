@@ -1,8 +1,7 @@
-version=3.0.7
+version=3.5.10
 
-src_url="https://www.openssl.org/source/openssl-$version.tar.gz"
-src_url_backup="ftp://ftp.openssl.org/source/openssl-$version.tar.gz"
-src_url_sha256="83049d042a260e696f62406ac5c08bf706fd84383f945cf21bd61e9ed95c396e"
+src_url="https://github.com/openssl/openssl/releases/download/openssl-$version/openssl-$version.tar.gz"
+src_url_sha256="809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
 
 pkg_configure () {
     case $($CXX -dumpmachine) in
@@ -22,7 +21,7 @@ pkg_configure () {
         if [[ "$arch" = arm ]]; then
             in_dir "$build_dir" ./Configure linux-armv4 -shared --prefix="$(niceabspath "$install_dir")" $CFLAGS
         else
-            in_dir "$build_dir" ./config shared --prefix="$(niceabspath "$install_dir")" $CFLAGS
+            in_dir "$build_dir" ./config shared no-docs no-tests --prefix="$(niceabspath "$install_dir")" $CFLAGS
         fi
     fi
 }
@@ -57,7 +56,7 @@ pkg_install-windows () {
         out=$out.dbg
     fi
 
-    in_dir "$build_dir" with_vs_env perl Configure $config no-asm no-shared
+    in_dir "$build_dir" with_vs_env perl Configure $config no-asm no-shared no-docs no-tests
     in_dir "$build_dir" with_vs_env nmake
 
     cp "$build_dir"/{libssl,libcrypto}.lib "$windows_deps_libs/"
