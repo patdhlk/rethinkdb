@@ -1,5 +1,6 @@
 This package comes from the sources in the RethinkDB git tree, located at
-https://github.com/rethinkdb/rethinkdb.git 
+https://github.com/patdhlk/rethinkdb.git, an unofficial fork of
+https://github.com/rethinkdb/rethinkdb.git
 .
 
 Files: *

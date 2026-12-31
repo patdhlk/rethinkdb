@@ -7,6 +7,9 @@ PVERSION?=$(shell cat debian/rethinkdb.version)
 
 DEBUG?=0
 
+# dpkg-buildpackage passes its --jobs option on like this.
+JOBS:=$(patsubst parallel=%,-j%,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
+
 clean:
 	dh_clean
 	if [ -e build ] ; then rm -rf build ; fi ;
@@ -21,7 +24,7 @@ install: build
 
 build:
 	./configure
-	$(MAKE) DEBUG=$(DEBUG) PVERSION=$(PVERSION) VERBOSE=1 SYMBOLS=1
+	$(MAKE) $(JOBS) DEBUG=$(DEBUG) PVERSION=$(PVERSION) VERBOSE=1 SYMBOLS=1
 	touch build
 
 binary-indep: install
