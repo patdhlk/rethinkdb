@@ -19,6 +19,12 @@ if name == "A.crash":
     os.abort()
 if name == "A.hang":
     time.sleep(60)
+if name.startswith("A.flaky") and not os.path.exists(
+        os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), name)):
+    # Fails on its first run only. The state lives next to the binary.
+    open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), name), "x").close()
+    print("first run")
+    sys.exit(1)
 if name.startswith("A.file"):
     open("fixed-name", "x").close()
 """
@@ -46,7 +52,7 @@ class ParsingTest(unittest.TestCase):
 
 @unittest.skipIf(os.name == "nt", "fake test binary needs a shebang")
 class RunnerTest(unittest.TestCase):
-    def run_script(self, listing, baseline=""):
+    def run_script(self, listing, baseline="", extra=()):
         with tempfile.TemporaryDirectory() as tmp:
             binary = os.path.join(tmp, "fake-gtest")
             with open(binary, "w") as f:
@@ -57,7 +63,7 @@ class RunnerTest(unittest.TestCase):
                 f.write(baseline)
             return subprocess.run(
                 [sys.executable, SCRIPT, binary, "--baseline", baseline_path,
-                 "--timeout", "2"],
+                 "--timeout", "2", *extra],
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=50)
 
     def test_crash_and_hang_are_failures(self):
@@ -76,6 +82,23 @@ class RunnerTest(unittest.TestCase):
     def test_tests_do_not_share_a_working_directory(self):
         result = self.run_script("A.\n  file1\n  file2")
         self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_named_flaky_test_is_retried_once_and_reported(self):
+        result = self.run_script("A.\n  ok\n  flaky", extra=["--retry", "A.flaky"])
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("RETRIED A.flaky", result.stdout)
+        self.assertIn("first run", result.stdout)
+
+    def test_other_flaky_tests_are_not_retried(self):
+        result = self.run_script("A.\n  flaky\n  flaky2", extra=["--retry", "A.flaky"])
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("NEW FAILURE A.flaky2", result.stdout)
+        self.assertNotIn("NEW FAILURE A.flaky\n", result.stdout)
+
+    def test_retried_test_that_fails_again_is_a_failure(self):
+        result = self.run_script("A.\n  crash", extra=["--retry", "A.crash"])
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("NEW FAILURE A.crash", result.stdout)
 
     def test_empty_test_list_is_an_error(self):
         result = self.run_script("")

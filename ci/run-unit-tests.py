@@ -84,6 +84,8 @@ def main():
     parser.add_argument("--baseline", required=True)
     parser.add_argument("--timeout", type=float, default=300)
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
+    parser.add_argument("--retry", action="append", default=[], metavar="SUITE.TEST",
+                        help="run this test once more, alone, if it fails (repeatable)")
     args = parser.parse_args()
 
     binary = os.path.abspath(args.binary)
@@ -108,6 +110,16 @@ def main():
             print("%s %s (%s)" % (label, name, result[0]), flush=True)
             if name not in baseline:
                 print(result[1], flush=True)
+
+    # Only now, so that no other test competes for the processor.
+    for name in sorted(failed.intersection(args.retry)):
+        result = run_test(binary, name, args.timeout)
+        if result is None:
+            failed.remove(name)
+            print("RETRIED %s: passed" % name, flush=True)
+        else:
+            print("RETRIED %s: failed again (%s)" % (name, result[0]), flush=True)
+            print(result[1], flush=True)
 
     new_failures, now_passing = compare(failed, baseline)
     for name in sorted(now_passing):
