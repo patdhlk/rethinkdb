@@ -1,5 +1,7 @@
 name: Fork vulnerability scan
 
+# GitHub turns the schedule off after 60 days without activity in the repository, and
+# sends no message about scans that do not run. Check once a month that they do.
 on:
   schedule:
     - cron: "17 5 * * 1"
@@ -29,23 +31,30 @@ jobs:
         run: |
           ci/install-scanners.sh "$RUNNER_TEMP/tools"
           echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
-      - name: Fetch the package from the last green build
+      - name: Fetch the files of the latest release, or of the last green build
         run: |
-          run=$(gh run list -R "$GITHUB_REPOSITORY" -w fork-ci.yml -b fork/2.4 -s success \
+          # Release files are what machines run. CI files are deleted after 90 days.
+          if tag=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName --jq .tagName); then
+            gh release download "$tag" -R "$GITHUB_REPOSITORY" -D built \
+              -p '*-debian12-amd64.deb' -p '*.cdx.json' -p SHA256SUMS
+            (cd built && sha256sum -c --ignore-missing SHA256SUMS)
+            exit
+          fi
+          # Only pushes: a pull request from a stranger can use the same branch name.
+          run=$(gh run list -R "$GITHUB_REPOSITORY" -w fork-ci.yml -b fork/2.4 -e push -s success \
             -L 1 --json databaseId --jq '.[0].databaseId // empty')
           [ -n "$run" ] || { echo "::error::no green build found"; exit 1; }
           gh run download "$run" -R "$GITHUB_REPOSITORY" -n rethinkdb-debian-x64 -D built
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n rethinkdb-windows-x64 -D built
           ls -l built
       - name: Build the image again with today's Debian packages
         run: |
           mkdir context
           cp built/rethinkdb-*-debian12-amd64.deb context/rethinkdb.deb
           docker build -t rescan -f packaging/docker/Dockerfile context
-          version=$(cat VERSION.OVERRIDE)
-          ci/image-sbom.sh rescan "$version" image.cdx.json
-          uv run --script ci/sbom.py write --platform windows --version "$version" --out windows.cdx.json
+          ci/image-sbom.sh rescan "$(cat VERSION.OVERRIDE)" image.cdx.json
       - name: Packages that a new image would update
         run: uv run --script ci/sbom.py changes built/*-image.cdx.json image.cdx.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Scan
         run: |
-          uv run --script ci/scan.py windows.cdx.json image.cdx.json | tee -a "$GITHUB_STEP_SUMMARY"
+          uv run --script ci/scan.py built/*-windows.cdx.json image.cdx.json | tee -a "$GITHUB_STEP_SUMMARY"

@@ -39,7 +39,7 @@ date = 2026-12-31
 [[finding]]
 component = "underscore"
 ids = ["CVE-2021-23358", "CVE-2026-27601"]
-reason = "The admin page never calls _.template, and never passes data from outside to _.flatten or _.isEqual."
+reason = "The admin page never calls _.template. Backbone compares query results with _.isEqual, so extremely deep nested data can at most crash the browser tab that shows it, not the server."
 accepted_by = ""
 date = 2026-12-31
 

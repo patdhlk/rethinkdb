@@ -64,6 +64,14 @@ class EvaluateTest(unittest.TestCase):
         self.assertEqual(report.unused, [("curl", "CVE-1")])
         self.assertFalse(report.failed)
 
+    def test_unrated_findings_are_listed_and_minor_ones_counted(self):
+        report = scan.evaluate(result(
+            match("curl", "CVE-1", "Unknown"), match("curl", "CVE-2", "Medium"),
+            match("curl", "CVE-3", "Low")), [])
+        self.assertEqual(keys(report.unrated), [("curl", "CVE-1")])
+        self.assertEqual(report.minor, 2)
+        self.assertFalse(report.failed)
+
     def test_debian_package_without_a_fix_is_listed_but_does_not_fail(self):
         report = scan.evaluate(result(
             match("libc6", "CVE-1", kind="deb", fix="wont-fix"),
@@ -82,6 +90,17 @@ class DatabaseTest(unittest.TestCase):
         for bad in (result(built="2026-12-01T06:00:00Z"), {"matches": [], "descriptor": {}}, broken):
             with self.assertRaises(ValueError):
                 scan.check_database(bad, NOW)
+
+
+class DebianMatchingTest(unittest.TestCase):
+    def test_image_without_any_debian_finding_is_an_error(self):
+        document = {"components": [{"name": "libc6", "purl": "pkg:deb/debian/libc6@1"}]}
+        scan.check_debian_matching(document, result(match("libc6", "CVE-1", "Low", kind="deb")))
+        with self.assertRaisesRegex(ValueError, "Debian"):
+            scan.check_debian_matching(document, result(match("curl", "CVE-1")))
+
+    def test_list_without_debian_packages_needs_none(self):
+        scan.check_debian_matching({"components": [{"name": "curl"}]}, result())
 
 
 class TriageFileTest(unittest.TestCase):

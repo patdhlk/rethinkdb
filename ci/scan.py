@@ -32,6 +32,8 @@ class Report:
     accepted: list
     waiting_for_debian: list
     unused: list
+    unrated: list
+    minor: int
 
     @property
     def failed(self):
@@ -60,14 +62,18 @@ def evaluate(result, triage):
         for number in entry["ids"]:
             entries[entry["component"], number] = entry
 
-    report = Report([], [], [], [], [])
+    report = Report([], [], [], [], [], [], 0)
     used = set()
     for match in result["matches"]:
         artifact, vulnerability = match["artifact"], match["vulnerability"]
-        if vulnerability["severity"] not in SERIOUS:
-            continue
         finding = Finding(artifact["name"], artifact["version"], vulnerability["id"],
                           vulnerability["severity"])
+        if finding.severity == "Unknown":
+            report.unrated.append(finding)
+            continue
+        if finding.severity not in SERIOUS:
+            report.minor += 1
+            continue
         numbers = [vulnerability["id"]] + [r["id"] for r in match["relatedVulnerabilities"]]
         keys = [(finding.component, n) for n in numbers if (finding.component, n) in entries]
         used.update(keys)
@@ -83,12 +89,21 @@ def evaluate(result, triage):
     return report
 
 
+def check_debian_matching(document, result):
+    """A Debian image always has some findings. None means that matching is broken."""
+    packages = any(c.get("purl", "").startswith("pkg:deb/") for c in document["components"])
+    if packages and not any(m["artifact"]["type"] == "deb" for m in result["matches"]):
+        raise ValueError("the scanner matched no Debian package")
+
+
 def run_grype(sbom):
     run = subprocess.run(["grype", "sbom:" + sbom, "-q", "-o", "json"], stdout=subprocess.PIPE)
     if run.returncode != 0:
         raise ValueError("grype failed with code %d" % run.returncode)
     result = json.loads(run.stdout)
     check_database(result, datetime.datetime.now(datetime.timezone.utc))
+    with open(sbom, encoding="utf-8") as f:
+        check_debian_matching(json.load(f), result)
     return result
 
 
@@ -130,10 +145,12 @@ def print_report(report, sboms):
             ("OPEN", report.open),
             ("PROPOSED, needs a name in ci/triage.toml", report.proposed),
             ("Accepted", report.accepted),
-            ("Waiting for a fix from Debian", report.waiting_for_debian)):
+            ("Waiting for a fix from Debian", report.waiting_for_debian),
+            ("Not rated yet, look at these", report.unrated)):
         print("\n%s: %d" % (title, len(set(findings))))
         for finding in sorted(set(findings)):
             print("  %s %s %s (%s)" % finding)
+    print("\nMedium or lower: %d" % report.minor)
     print("\nNo longer found, remove from ci/triage.toml: %d" % len(report.unused))
     for key in report.unused:
         print("  %s %s" % key)
