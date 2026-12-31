@@ -12,7 +12,10 @@
 #include <io.h>     // NOLINT
 #include <direct.h> // NOLINT
 #ifndef __MINGW32__
-#include <filesystem>
+// std::tr2::sys is gone from current MSVC; the experimental header is
+// available in both old and new toolsets.
+#define _SILENCE_EXPERIMENTAL_FILESYSTEM_DEPRECATION_WARNING
+#include <experimental/filesystem>
 #endif
 #else  // _WIN32
 #include <ftw.h>
@@ -61,7 +64,7 @@ int remove_directory_helper(const char *path, UNUSED const struct stat *, UNUSED
 
 void remove_directory_recursive(const char *dirpath) {
 #ifdef _MSC_VER
-    using namespace std::tr2; // NOLINT
+    namespace sys = std::experimental::filesystem;
     std::function<void(sys::path)> go = [&go](sys::path dir){
         for (auto it : sys::directory_iterator(dir)) {
             if (sys::is_directory(it.status())) {

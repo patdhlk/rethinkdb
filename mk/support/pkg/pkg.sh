@@ -280,7 +280,7 @@ with_vs_env () {
     # ^^ Afaict GNU make is not setting anything that is seen by this
     # shell script (but I haven't tested on Windows).  Just saying.
 
-    env -u MAKE -u MAKEFLAGS cmd /c "$vcvarsall" "$machine" "--vcvars_ver=14.1" "&&" "$@"
+    env -u MAKE -u MAKEFLAGS cmd /c "$vcvarsall" "$machine" "&&" "$@"
 }
 
 error () {

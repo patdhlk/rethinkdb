@@ -6,14 +6,16 @@
 > **Note**
 > VS must be installed in default directory (any drive)
 
-* In installer tick desktop C++ workload, and in individual components:
-* MSVC v141
-* Windows 10 SDK 10.0.19041.0
+* In installer tick desktop C++ workload, which includes:
+* MSVC v143
+* A Windows 10 or Windows 11 SDK (the latest installed one is used)
 * CMake tool
 
 ### [Cygwin](https://cygwin.com/install.html)
 > **Warning**
-> Make sure that `perl` package IS NOT installed in cygwin!
+> Make sure that `perl` package IS NOT installed in cygwin! (Some packages,
+> such as `git`, pull it in. If it is installed, put Strawberry Perl ahead of
+> Cygwin's `/usr/bin` in `PATH`.)
 
 Additional Cygwin packages:
 * make

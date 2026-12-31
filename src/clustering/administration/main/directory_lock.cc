@@ -1,7 +1,10 @@
 #include "clustering/administration/main/directory_lock.hpp"
 
 #ifdef _MSC_VER
-#include <filesystem>
+// std::tr2::sys is gone from current MSVC; the experimental header is
+// available in both old and new toolsets.
+#define _SILENCE_EXPERIMENTAL_FILESYSTEM_DEPRECATION_WARNING
+#include <experimental/filesystem>
 #include <direct.h>
 #else
 #include <dirent.h>
@@ -29,7 +32,7 @@ bool check_existence(const base_path_t& base_path) {
 
 bool check_dir_emptiness(const base_path_t& base_path) {
 #ifdef _MSC_VER
-    for (auto it : std::tr2::sys::directory_iterator(base_path.path())) {
+    for (auto it : std::experimental::filesystem::directory_iterator(base_path.path())) {
         return false;
     }
     return true;

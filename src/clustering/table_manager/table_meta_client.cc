@@ -340,7 +340,8 @@ void table_meta_client_t::drop(
             mailbox_t<> ack_mailbox(mailbox_manager,
                 [&](signal_t *) { got_ack.pulse(); });
             send(mailbox_manager, pair.second.action_mailbox,
-                 {table_id,
+                 multi_table_manager_bcard_t::action_message_t{
+                  table_id,
                   multi_table_manager_timestamp_t::deletion(),
                   multi_table_manager_bcard_t::status_t::DELETED,
                   optional<table_basic_config_t>(),
@@ -611,7 +612,8 @@ void table_meta_client_t::create_or_emergency_repair(
             mailbox_t<> ack_mailbox(mailbox_manager,
                 [&](signal_t *) { got_ack.pulse(); });
             send(mailbox_manager, pair.second.action_mailbox,
-                 {table_id,
+                 multi_table_manager_bcard_t::action_message_t{
+                  table_id,
                   timestamp,
                   multi_table_manager_bcard_t::status_t::ACTIVE,
                   optional<table_basic_config_t>(),
@@ -768,7 +770,8 @@ void table_meta_client_t::get_status(
                     got_ack.pulse();
                 });
             send(mailbox_manager, bcard->get_status_mailbox,
-                 {target.second, request, ack_mailbox.get_address()});
+                 multi_table_manager_bcard_t::get_status_message_t{
+                  target.second, request, ack_mailbox.get_address()});
             wait_any_t waiter(&dw, interruptor, &got_ack);
             waiter.wait_lazily_unordered();
         });

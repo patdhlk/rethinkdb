@@ -608,7 +608,8 @@ void multi_table_manager_t::do_sync(
         }
 
         send(mailbox_manager, table_manager_bcard.action_mailbox,
-             {table_id,
+             multi_table_manager_bcard_t::action_message_t{
+              table_id,
               timestamp,
               action_status,
               basic_config,
@@ -625,7 +626,8 @@ void multi_table_manager_t::do_sync(
         }
 
         send(mailbox_manager, table_manager_bcard.action_mailbox,
-             {table_id,
+             multi_table_manager_bcard_t::action_message_t{
+              table_id,
               table.basic_configs_entry->get_value().second,
               action_status_t::MAYBE_ACTIVE,
               optional<table_basic_config_t>(
@@ -637,7 +639,8 @@ void multi_table_manager_t::do_sync(
 
     } else if (table.status == table_t::status_t::DELETED) {
         send(mailbox_manager, table_manager_bcard.action_mailbox,
-             {table_id,
+             multi_table_manager_bcard_t::action_message_t{
+              table_id,
               multi_table_manager_timestamp_t::deletion(),
               action_status_t::DELETED,
               optional<table_basic_config_t>(),

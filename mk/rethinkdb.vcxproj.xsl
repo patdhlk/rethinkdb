@@ -89,12 +89,16 @@
               BOOST_DATE_TIME_NO_LIB;
               JS_STRICT_NAN_BOXING;
               CURL_STATICLIB;
+              _HAS_AUTO_PTR_ETC=1; <!-- Boost 1.60 uses std::unary_function etc., removed in C++17 -->
               <xsl:if test="@configuration = 'Release'">
                 NDEBUG;
               </xsl:if>
             </PreprocessorDefinitions>
 
             <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+
+            <!-- gtest 1.17 requires C++17 -->
+            <LanguageStandard>stdcpp17</LanguageStandard>
 
             <xsl:choose>
               <xsl:when test="@configuration = 'Debug'">

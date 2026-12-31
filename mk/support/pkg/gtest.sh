@@ -20,15 +20,16 @@ pkg_install () {
 pkg_install-windows () {
     pkg_copy_src_to_build
 
-    local out
-    out=gtest.lib
-    if [[ "$DEBUG" = 1 ]]; then
-        out=gtestd.lib
-    fi
+    # Configure from the top-level directory: the googletest
+    # subdirectory can no longer be configured on its own, because
+    # GOOGLETEST_VERSION is only set by the top-level CMakeLists.txt.
+    rm -rf "$build_dir"/{CMakeCache.txt,CMakeFiles}
+    # RethinkDB links the static runtime (/MT, /MTd), so gtest has to as well.
+    in_dir "$build_dir" "$CMAKE" -G "Visual Studio 17 2022" -T "v143" -A "$PLATFORM" \
+        -DBUILD_GMOCK=OFF -DINSTALL_GTEST=OFF \
+        '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>' .
+    in_dir "$build_dir" "$CMAKE" --build . --config "$CONFIGURATION" --target gtest
 
-    rm -rf "$build_dir/googletest"/{CMakeCache.txt,CMakeFiles}
-    in_dir "$build_dir/googletest" "$CMAKE" -G "Visual Studio 17 2022" -T "v141" -A "$PLATFORM"
-    in_dir "$build_dir/googletest" "$CMAKE" --build . --config "$CONFIGURATION"
-
-    cp "$build_dir/googletest/$CONFIGURATION/$out" "$windows_deps_libs/gtest.lib"
+    # The debug library no longer has a "d" suffix
+    cp "$build_dir/lib/$CONFIGURATION/gtest.lib" "$windows_deps_libs/gtest.lib"
 }
