@@ -19,6 +19,10 @@ machines or customers in this file: it is public.
         return {table: t, rows: r.db('DATABASE').table(t).count()};
       })
 
+- [ ] Debian: download the official package for going back, and keep it on the machine:
+      https://download.rethinkdb.com/repository/debian-bookworm/pool/r/rethinkdb/rethinkdb_2.4.4~0bookworm_amd64.deb
+- [ ] Container: make sure the old image stays on the machine (`docker image ls`), and
+      do not run `docker image prune -a` during the pilot.
 - [ ] Optional: `rethinkdb dump`. It needs the Python driver on the computer where you
       run it. The copy in the next section is the backup you need for going back.
 
@@ -37,17 +41,28 @@ database is stopped.**
 
 ### Debian 12
 
+- [ ] Find the data directory: `grep -H '^ *directory' /etc/rethinkdb/instances.d/*.conf`.
+      Without such a line it is `/var/lib/rethinkdb/INSTANCE/data`.
 - [ ] `sudo /etc/init.d/rethinkdb stop`, then
-      `sudo cp -a /var/lib/rethinkdb /var/lib/rethinkdb.before`
+      `sudo cp -a DATA_DIRECTORY DATA_DIRECTORY.before`
+- [ ] The copy has a file `metadata` and one file for each table:
+      `sudo ls -l DATA_DIRECTORY.before`
 - [ ] `sudo apt-get install ./rethinkdb-VERSION-debian12-amd64.deb`. This starts the
       database again.
+- [ ] `sudo apt-mark hold rethinkdb`, so that an automatic update does not replace it.
 
 ### Container
 
-- [ ] `docker compose stop rethinkdb`, then copy the volume:
+- [ ] `docker compose stop rethinkdb`, then copy what the container has in `/data`.
+      This uses the container itself, because Docker makes an empty volume without a
+      warning if you mistype a volume's name:
 
-      docker run --rm -v VOLUME:/from:ro -v "$PWD:/to" debian:bookworm-slim \
-        tar czf /to/rethinkdb-before.tar.gz -C /from .
+      docker run --rm --volumes-from "$(docker compose ps -aq rethinkdb)" \
+        -v "$PWD:/to" debian:bookworm-slim tar czf /to/rethinkdb-before.tar.gz -C /data .
+
+- [ ] The copy contains the database. This must print a line that ends in `metadata`:
+
+      tar tzf rethinkdb-before.tar.gz | grep metadata
 
 - [ ] `docker load -i rethinkdb-VERSION-image-linux-amd64.tar.gz`
 - [ ] Set `image: rethinkdb-unofficial:VERSION` in the compose file. Nothing else
@@ -75,7 +90,8 @@ database is stopped.**
 No conversion is needed, and everything written in the meantime stays.
 
 - Windows: stop RethinkDB, put the old `rethinkdb.exe` back, and start it.
-- Debian: `sudo apt-get install --allow-downgrades ./rethinkdb_2.4.4~0bookworm_amd64.deb`
+- Debian: `sudo apt-mark unhold rethinkdb`, then
+  `sudo apt-get install --allow-downgrades ./rethinkdb_2.4.4~0bookworm_amd64.deb`
 - Container: set the old image again, then `docker compose up -d rethinkdb`.
 
 Use the copy of the data directory only if the data itself is damaged: you lose
