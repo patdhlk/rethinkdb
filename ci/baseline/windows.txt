@@ -1,1 +1,4 @@
 # Unit tests known to fail on Windows with unmodified 2.4.5, one Suite.Test per line.
+# QuickJS has no stack limit on Windows, so endless recursion crashes the worker
+# process instead of raising an error. The smoke test checks that the server survives.
+JSProc.InfiniteRecursionFunction

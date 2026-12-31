@@ -253,6 +253,19 @@ def check_json(args, tmp):
             expect_equal("\U0001F600", r.json('"\\ud83d\\ude00"').run(conn))
 
 
+def check_js_recursion(args, tmp):
+    """Runaway JavaScript must fail its query, and leave the server usable."""
+    with Server(args, os.path.join(tmp, "data")) as server, server.connect() as conn:
+        for _ in range(3):
+            try:
+                r.js("(function f(x) { x = x + f(x); return x; })(1)").run(conn)
+            except r.errors.ReqlError as error:
+                print("r.js recursion: %s" % str(error).splitlines()[0], flush=True)
+            else:
+                raise AssertionError("endless recursion returned a result")
+            expect_equal(3, r.js("1 + 2").run(conn))
+
+
 @contextlib.contextmanager
 def web_server(respond, tls_files=None):
     """Serve GET requests with respond(handler), which returns (status, headers, body)."""
@@ -343,11 +356,23 @@ def make_certificate(tmp, bits=2048):
     return cert, key
 
 
+def require_tls_support(args):
+    text = subprocess.run([args.binary, "--help"], stdout=subprocess.PIPE, check=True,
+                          timeout=60).stdout.decode("utf-8", "replace")
+    if "--driver-tls-key" in text:
+        return
+    # RethinkDB never had TLS for its own ports on Windows (#5592).
+    if os.name == "nt":
+        raise Skip("this server has no TLS support")
+    raise AssertionError("the server was built without TLS support")
+
+
 def tls_args(cert, key):
     return ["--driver-tls-key", key, "--driver-tls-cert", cert]
 
 
 def check_tls(args, tmp):
+    require_tls_support(args)
     cert, key = make_certificate(tmp)
     with Server(args, os.path.join(tmp, "data"), tls_args(cert, key)) as server:
         with server.connect(host="localhost", ssl={"ca_certs": cert}) as conn:
@@ -373,6 +398,7 @@ def expect_tls_greeting(port, cert, version):
 
 
 def check_tls_weak_key(args, tmp):
+    require_tls_support(args)
     match = re.search(r"OpenSSL (\d+)\.(\d+)", version_output(args.binary))
     if not match or tuple(map(int, match.groups())) < (3, 2):
         raise Skip("needs OpenSSL 3.2 or later")
@@ -432,6 +458,7 @@ CHECKS = [
     ("restart", check_restart, None),
     ("kill", check_kill, None),
     ("changefeed", check_changefeed, None),
+    ("js_recursion", check_js_recursion, None),
     ("json", check_json, None),
     ("http", check_http, None),
     ("http_encoding", check_http_encoding, None),

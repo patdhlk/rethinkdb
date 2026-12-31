@@ -6,9 +6,8 @@ same as in 2.4.5.
 
 ### API-breaking changes ###
 
-* Builds that bundle OpenSSL, such as the Windows build, now refuse TLS
-  certificates with RSA keys shorter than 2048 bits. **Check your
-  certificates before you update.** The server does not start with such a
+* Linux builds that bundle OpenSSL now refuse TLS certificates with RSA keys
+  shorter than 2048 bits. **Check your certificates before you update.** The server does not start with such a
   certificate. Replace the certificate. Until then, `--tls-ciphers
   "EECDH+AESGCM:@SECLEVEL=1"` makes the server accept 1024-bit keys.
 
@@ -19,6 +18,8 @@ same as in 2.4.5.
   * OpenSSL 3.0.7 to 3.5.10
   * curl 7.82.0 to 8.24.0
   * zlib 1.2.11 to 1.4
+  * On Windows, RethinkDB uses OpenSSL for password hashing and random
+    numbers. It still does not support TLS for its own ports there (#5592).
 * Server
   * Show the versions of OpenSSL, zlib and curl in `rethinkdb --version`
   * Say which TLS certificate was refused, and why
