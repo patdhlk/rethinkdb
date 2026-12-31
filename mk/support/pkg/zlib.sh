@@ -1,8 +1,8 @@
 
-version=1.2.11
+version=1.4
 
-src_url=https://zlib.net/fossils/zlib-$version.tar.gz
-src_url_sha256=c3e5e9fdd5004dcb542feda5ee4f0ff0744628baf8ed2dd5d66f8ca1197cb1a1
+src_url=https://github.com/madler/zlib/releases/download/v$version/zlib-$version.tar.gz
+src_url_sha256=02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584
 
 pkg_install-include () {
     mkdir -p "$install_dir/include"

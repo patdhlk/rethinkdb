@@ -28,7 +28,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        config: [debug, release]
+        include:
+          - { config: debug, build: debug }
+          - { config: release, build: release }
+          # Tests our own recipes for the libraries that Windows builds bundle.
+          - config: bundled
+            build: release
+            fetch: --fetch zlib --fetch openssl --fetch curl
+            libraries: OpenSSL 3.0.7, zlib 1.4, curl 7.82.0
     defaults:
       run:
         shell: bash
@@ -55,9 +62,9 @@ jobs:
       - name: Test the CI scripts
         run: uv run --no-project python -m unittest discover -s ci
       - name: Configure
-        run: ./configure --fetch boost --fetch gtest --fetch re2 --fetch jemalloc --fetch quickjs
+        run: ./configure --fetch boost --fetch gtest --fetch re2 --fetch jemalloc --fetch quickjs ${{ matrix.fetch }}
       - name: Build
-        run: make -j"$(nproc)" DEBUG=${{ matrix.config == 'debug' && '1' || '0' }}
+        run: make -j"$(nproc)" DEBUG=${{ matrix.build == 'debug' && '1' || '0' }}
       - name: Unit tests
         if: matrix.config == 'debug'
         run: uv run --script ci/run-unit-tests.py build/debug/rethinkdb-unittest --baseline ci/baseline/linux.txt
@@ -72,17 +79,20 @@ jobs:
           dpkg-deb -x /tmp/stock.deb /tmp/stock
       - name: Smoke test
         if: ${{ !cancelled() }}
+        env:
+          LIBRARIES: ${{ matrix.libraries }}
         run: |
-          uv run --locked ci/smoke.py build/${{ matrix.config }}/rethinkdb \
-            --expect-version "$EXPECTED_VERSION" --stock-binary /tmp/stock/usr/bin/rethinkdb
+          uv run --locked ci/smoke.py build/${{ matrix.build }}/rethinkdb \
+            --expect-version "$EXPECTED_VERSION" --expect-libraries "$LIBRARIES" \
+            --stock-binary /tmp/stock/usr/bin/rethinkdb
       - name: Write checksums
-        run: cd build/${{ matrix.config }} && sha256sum rethinkdb | tee SHA256SUMS
+        run: cd build/${{ matrix.build }} && sha256sum rethinkdb | tee SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rethinkdb-linux-x64${{ matrix.config == 'debug' && '-debug' || '' }}
+          name: rethinkdb-linux-x64${{ matrix.config != 'release' && format('-{0}', matrix.config) || '' }}
           path: |
-            build/${{ matrix.config }}/rethinkdb
-            build/${{ matrix.config }}/SHA256SUMS
+            build/${{ matrix.build }}/rethinkdb
+            build/${{ matrix.build }}/SHA256SUMS
           if-no-files-found: error
 
   linux-integration:
