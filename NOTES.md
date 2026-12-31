@@ -40,6 +40,9 @@ same as in 2.4.5.
 * Files
   * A Windows zip, a Debian 12 package and a container image (x64). The package and
     the image use OpenSSL, curl and zlib from Debian, not the versions above
+  * Security fixes for these Debian libraries reach the package through the
+    normal system updates (restart RethinkDB afterwards). They do **not** reach
+    a container image that is already built: it needs a newer image
   * A list of the included software (SBOM) for each of them, and licence texts
 
 # Release 2.4.5-p1 (unofficial)
