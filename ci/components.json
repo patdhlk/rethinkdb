@@ -1,0 +1,345 @@
+{
+  "components": [
+    {
+      "name": "openssl",
+      "package": "openssl",
+      "license": "Apache-2.0",
+      "supplier": "OpenSSL",
+      "cpe": "cpe:2.3:a:openssl:openssl:{version}:*:*:*:*:*:*:*",
+      "purl": "pkg:generic/openssl@{version}",
+      "platforms": [
+        "windows"
+      ],
+      "license_file": "LICENSE.txt"
+    },
+    {
+      "name": "curl",
+      "package": "curl",
+      "license": "curl",
+      "supplier": "curl",
+      "cpe": "cpe:2.3:a:haxx:curl:{version}:*:*:*:*:*:*:*",
+      "purl": "pkg:generic/curl@{version}",
+      "platforms": [
+        "windows"
+      ],
+      "license_file": "COPYING"
+    },
+    {
+      "name": "zlib",
+      "package": "zlib",
+      "license": "Zlib",
+      "supplier": "zlib",
+      "cpe": "cpe:2.3:a:zlib:zlib:{version}:*:*:*:*:*:*:*",
+      "purl": "pkg:generic/zlib@{version}",
+      "platforms": [
+        "windows"
+      ],
+      "license_file": "LICENSE"
+    },
+    {
+      "name": "protobuf",
+      "package": "protobuf",
+      "license": "BSD-3-Clause",
+      "supplier": "Google",
+      "cpe": "cpe:2.3:a:google:protobuf:{version}:*:*:*:*:*:*:*",
+      "purl": "pkg:generic/protobuf@{version}",
+      "platforms": [
+        "windows"
+      ],
+      "license_file": "LICENSE"
+    },
+    {
+      "name": "boost",
+      "package": "boost",
+      "license": "BSL-1.0",
+      "supplier": "Boost",
+      "cpe": "cpe:2.3:a:boost:boost:{version}:*:*:*:*:*:*:*",
+      "purl": "pkg:generic/boost@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "license_file": "LICENSE_1_0.txt"
+    },
+    {
+      "name": "jemalloc",
+      "package": "jemalloc",
+      "license": "BSD-2-Clause",
+      "supplier": "jemalloc",
+      "cpe": "cpe:2.3:a:jemalloc:jemalloc:{version}:*:*:*:*:*:*:*",
+      "purl": "pkg:generic/jemalloc@{version}",
+      "platforms": [
+        "linux"
+      ],
+      "license_file": "COPYING"
+    },
+    {
+      "name": "re2",
+      "package": "re2",
+      "license": "BSD-3-Clause",
+      "supplier": "Google",
+      "purl": "pkg:github/google/re2@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "check_by_hand": "Versions are dates, which scanners do not match.",
+      "license_file": "LICENSE"
+    },
+    {
+      "name": "quickjs",
+      "package": "quickjs",
+      "license": "MIT",
+      "supplier": "Fabrice Bellard and Charlie Gordon",
+      "purl": "pkg:github/rethinkdb/quickjspp@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "check_by_hand": "A commit of a fork, which scanners do not match.",
+      "license_file": "LICENSE"
+    },
+    {
+      "name": "cJSON",
+      "version": "2009",
+      "license": "MIT",
+      "supplier": "Dave Gamble",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "check_by_hand": "Changed copy in src/cjson, with fixes such as CVE-2016-4303 applied by hand."
+    },
+    {
+      "name": "rapidjson",
+      "version": "2015-02",
+      "license": "MIT",
+      "supplier": "Milo Yip",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "check_by_hand": "Copy in src/rapidjson from February 2015."
+    },
+    {
+      "name": "s2geometry",
+      "version": "2014-08",
+      "license": "Apache-2.0",
+      "supplier": "Google",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "check_by_hand": "Changed copy in src/rdb_protocol/geo/s2."
+    },
+    {
+      "name": "geographiclib-geodesic",
+      "version": "1.32",
+      "license": "MIT",
+      "supplier": "Charles Karney",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "check_by_hand": "Copy in src/rdb_protocol/geo/karney."
+    },
+    {
+      "name": "jquery",
+      "version": "1.7.2",
+      "license": "MIT",
+      "supplier": "jQuery",
+      "purl": "pkg:npm/jquery@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page",
+      "cpe": "cpe:2.3:a:jquery:jquery:{version}:*:*:*:*:*:*:*"
+    },
+    {
+      "name": "bootstrap",
+      "version": "2.0.2",
+      "license": "Apache-2.0",
+      "supplier": "Twitter",
+      "purl": "pkg:npm/bootstrap@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page",
+      "cpe": "cpe:2.3:a:getbootstrap:bootstrap:{version}:*:*:*:*:*:*:*"
+    },
+    {
+      "name": "backbone",
+      "version": "1.1.2",
+      "license": "MIT",
+      "supplier": "Jeremy Ashkenas",
+      "purl": "pkg:npm/backbone@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
+    },
+    {
+      "name": "underscore",
+      "version": "1.7.0",
+      "license": "MIT",
+      "supplier": "Jeremy Ashkenas",
+      "purl": "pkg:npm/underscore@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
+    },
+    {
+      "name": "handlebars",
+      "version": "3.0.1",
+      "license": "MIT",
+      "supplier": "Yehuda Katz",
+      "purl": "pkg:npm/handlebars@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
+    },
+    {
+      "name": "moment",
+      "version": "2.15.0",
+      "license": "MIT",
+      "supplier": "Moment.js",
+      "purl": "pkg:npm/moment@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
+    },
+    {
+      "name": "elliptic",
+      "version": "6.3.1",
+      "license": "MIT",
+      "supplier": "Fedor Indutny",
+      "purl": "pkg:npm/elliptic@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
+    },
+    {
+      "name": "d3",
+      "version": "2.8.0",
+      "license": "BSD-3-Clause",
+      "supplier": "Mike Bostock",
+      "purl": "pkg:npm/d3@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
+    },
+    {
+      "name": "codemirror",
+      "version": "3.11",
+      "license": "MIT",
+      "supplier": "Marijn Haverbeke",
+      "purl": "pkg:npm/codemirror@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
+    },
+    {
+      "name": "zeroclipboard",
+      "version": "1.2.3",
+      "license": "MIT",
+      "supplier": "Jon Rohan and James M. Greene",
+      "purl": "pkg:npm/zeroclipboard@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
+    },
+    {
+      "name": "jquery-form",
+      "version": "2.84",
+      "license": "MIT",
+      "supplier": "Mike Alsup",
+      "purl": "pkg:npm/jquery-form@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
+    },
+    {
+      "name": "timeago",
+      "version": "0.9.3",
+      "license": "MIT",
+      "supplier": "Ryan McGeary",
+      "purl": "pkg:npm/timeago@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
+    },
+    {
+      "name": "chosen",
+      "version": "0.9.8",
+      "license": "MIT",
+      "supplier": "Harvest",
+      "purl": "pkg:npm/chosen-js@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
+    },
+    {
+      "name": "nanoscroller",
+      "version": "0.7.1",
+      "license": "MIT",
+      "supplier": "James Florentino",
+      "purl": "pkg:npm/nanoscroller@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
+    },
+    {
+      "name": "xdate",
+      "version": "0.7",
+      "license": "MIT",
+      "supplier": "Adam Shaw",
+      "purl": "pkg:npm/xdate@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
+    },
+    {
+      "name": "cubism",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "supplier": "Square",
+      "purl": "pkg:npm/cubism@{version}",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "part": "admin page"
+    }
+  ],
+  "not_shipped": {
+    "gtest": "Only used by the unit tests.",
+    "libidn": "Not used by any of our builds."
+  }
+}

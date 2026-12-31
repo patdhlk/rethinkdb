@@ -13,10 +13,10 @@ REPOSITORY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCUMENTS = ["COPYRIGHT", "NOTES.md"]
 
 
-def build(exe, version, out_dir):
+def build(exe, version, out_dir, licences):
     """Write the zip and its .sha256 file to out_dir. Return the path of the zip."""
     folder = "rethinkdb-" + version
-    files = [("rethinkdb.exe", exe)]
+    files = [("rethinkdb.exe", exe), ("THIRD-PARTY-LICENSES.txt", licences)]
     files += [(name, os.path.join(REPOSITORY, name)) for name in DOCUMENTS]
     for _, source in files:
         if not os.path.isfile(source):
@@ -40,8 +40,9 @@ def main():
     parser.add_argument("exe")
     parser.add_argument("--version", required=True)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--licences", required=True, help="made by sbom.py licences")
     args = parser.parse_args()
-    print(build(args.exe, args.version, args.out))
+    print(build(args.exe, args.version, args.out, args.licences))
 
 
 if __name__ == "__main__":
