@@ -37,7 +37,7 @@ START_TIMEOUT = 45
 STOP_TIMEOUT = 30
 # The driver and cluster ports are 1000 apart, so all offsets must span less than
 # that. Low offsets also stay below the ephemeral port range.
-PORTS_PER_CHECK = 100
+PORTS_PER_CHECK = 50
 ROWS = 1000
 
 
@@ -489,6 +489,9 @@ CHECKS = [
     ("password", check_password, "stock_binary"),
     ("rollback", check_rollback, "stock_binary"),
 ]
+
+# Otherwise one check's driver port is another check's cluster port.
+assert (len(CHECKS) + 1) * PORTS_PER_CHECK <= 1000, "too many checks for the port ranges"
 
 
 def server_logs(tmp):
