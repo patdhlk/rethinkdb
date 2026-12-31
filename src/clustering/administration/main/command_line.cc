@@ -823,7 +823,13 @@ bool load_tls_key_and_cert(
     }
 
     if(SSL_CTX_use_certificate_chain_file(tls_ctx, cert_file.c_str()) <= 0) {
+        const bool key_too_small =
+            ERR_GET_REASON(ERR_peek_last_error()) == SSL_R_EE_KEY_TOO_SMALL;
         ERR_print_errors_fp(stderr);
+        logERR("Could not use the TLS certificate '%s'.%s", cert_file.c_str(),
+               key_too_small
+                   ? " Its key is too short. RSA keys need at least 2048 bits."
+                   : "");
         return false;
     }
 

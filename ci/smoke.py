@@ -387,8 +387,9 @@ def check_tls_weak_key(args, tmp):
     else:
         raise AssertionError("the server accepted a 1024-bit key")
     with open(directory + ".log", encoding="utf-8", errors="replace") as f:
-        if "key too small" not in f.read():
-            raise AssertionError("the server does not say why it refused the key")
+        log = f.read()
+    if cert not in log or "2048" not in log:
+        raise AssertionError("the server does not say why it refused the key")
 
 
 def check_password(args, tmp):
