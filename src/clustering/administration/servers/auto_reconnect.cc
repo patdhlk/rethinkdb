@@ -119,7 +119,9 @@ void auto_reconnector_t::try_reconnect(const server_id_t &server,
                     for (auto r = results.begin(); r != results.end(); ++r) {
                         if (r->second != join_result_t::PERMANENT_ERROR) continue;
                         (*last_known_address_out)->erase_ip(r->first);
-                        if (last_known_address.ips().empty()) {
+                        /* Check the shared address, not our own copy of it. Trying to
+                        join an address without any IPs would crash the server. */
+                        if ((*last_known_address_out)->ips().empty()) {
                             logNTC("Unrecoverable connection error to remote server: %s",
                                 server.print().c_str());
                             (*join_failed_out)->pulse_if_not_already_pulsed();

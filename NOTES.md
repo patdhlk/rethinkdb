@@ -39,6 +39,8 @@ same as in 2.4.5.
     Before, a table that was just moved or got more replicas could become
     unavailable if one of its previous servers failed right after `wait` or
     `table_status` said that all replicas were ready. Clusters only.
+  * Do not crash when another program answers on the address of a server that
+    left the cluster
 * Build
   * Build on Windows with Visual Studio 2022 and MSVC v143
 * Files

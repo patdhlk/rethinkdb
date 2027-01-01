@@ -1,0 +1,59 @@
+#!/usr/bin/env python
+"""A server must keep running when something else answers on the address of a server that
+is gone. This happens when another program gets the same port."""
+
+import os, socket, sys, threading, time
+
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), os.path.pardir, 'common')))
+import rdb_unittest
+
+class ForeignService(rdb_unittest.RdbTestCase):
+
+    servers = 2
+    destructiveTest = True
+
+    def test_reconnect(self):
+        survivor, gone = self.cluster[0], self.cluster[1]
+        port = gone.cluster_port
+        conn = self.r.connect(host=survivor.host, port=survivor.driver_port)
+        gone.kill()
+
+        answered = []
+        listeners = []
+        for family, address in ((socket.AF_INET, '0.0.0.0'), (socket.AF_INET6, '::')):
+            listener = socket.socket(family, socket.SOCK_STREAM)
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            if family == socket.AF_INET6:
+                listener.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+            listener.bind((address, port))
+            listener.listen(5)
+            listeners.append(listener)
+
+        def answer(listener):
+            while True:
+                try:
+                    client = listener.accept()[0]
+                    client.sendall(b'this is not RethinkDB\r\n')
+                    client.close()
+                    answered.append(True)
+                except OSError:
+                    return
+
+        for listener in listeners:
+            thread = threading.Thread(target=answer, args=(listener,))
+            thread.daemon = True
+            thread.start()
+
+        # The server tries again after at most 15 seconds.
+        deadline = time.time() + 30
+        while not answered and time.time() < deadline:
+            time.sleep(.1)
+        self.assertTrue(answered, 'The server never tried to connect again')
+        end = time.time() + 5
+        while time.time() < end:
+            self.assertEqual(self.r.expr(1).run(conn), 1)
+            time.sleep(.2)
+        survivor.check()
+
+if __name__ == '__main__':
+    rdb_unittest.main()
