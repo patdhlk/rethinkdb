@@ -5,9 +5,26 @@
 #include <set>
 #include <vector>
 
+#include "clustering/table_contract/coordinator/calculate_misc.hpp"
+
 bool check_all_replicas_ready(
-        const table_raft_state_t &table_state,
+        const raft_member_t<table_raft_state_t>::state_and_config_t &state_and_config,
         watchable_map_t<std::pair<server_id_t, contract_id_t>, contract_ack_t> *acks) {
+    const table_raft_state_t &table_state = state_and_config.state;
+
+    /* Check if the Raft configuration matches the contracts. `pump_configs()` changes it
+    a while after the contracts, in two steps. Until the second step, a majority of the
+    old members is needed to elect a leader. */
+    std::set<server_id_t> remove_member_ids;
+    std::map<server_id_t, raft_member_id_t> add_member_ids;
+    raft_config_t final_config;
+    calculate_member_ids_and_raft_config(
+        state_and_config, &remove_member_ids, &add_member_ids, &final_config);
+    if (state_and_config.config.is_joint_consensus() ||
+            state_and_config.config.config != final_config) {
+        return false;
+    }
+
     for (const auto &pair : table_state.contracts) {
 
         /* Find the config shard corresponding to this contract */

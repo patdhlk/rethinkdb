@@ -3,6 +3,7 @@
 
 #include "clustering/table_contract/coordinator/calculate_contracts.hpp"
 #include "clustering/table_contract/coordinator/calculate_misc.hpp"
+#include "clustering/table_contract/coordinator/check_ready.hpp"
 #include "unittest/clustering_contract_utils.hpp"
 
 /* This file is for unit testing the `contract_coordinator_t`. This is tricky to unit
@@ -621,6 +622,60 @@ TPTEST(ClusteringContractCoordinator, FailoverSplit) {
     test.check_contract("R: Failover", "N-*",
         quick_contract_simple({alice, billy, carol}, billy));
     test.check_current_branches(branch1);
+}
+
+/* A table is not ready until the Raft configuration matches the contracts. Before that,
+losing a server that held the table before the change can make the table unavailable, even
+though every new replica has the data. */
+TPTEST(ClusteringContractCoordinator, ReadyNeedsFinalRaftConfig) {
+    server_id_t alice = server_id_t::generate_server_id(),
+                billy = server_id_t::generate_server_id(),
+                carol = server_id_t::generate_server_id();
+    coordinator_tester_t test({ alice, billy, carol });
+    test.set_config({ {"*-*", {alice, billy, carol}, alice} });
+    cpu_contract_ids_t cid = test.add_contract("*-*",
+        quick_contract_simple({alice, billy, carol}, alice));
+
+    watchable_map_var_t<std::pair<server_id_t, contract_id_t>, contract_ack_t> acks;
+    for (size_t i = 0; i < CPU_SHARDING_FACTOR; ++i) {
+        acks.set_key(std::make_pair(alice, cid.contract_ids[i]),
+            contract_ack_t(contract_ack_t::state_t::primary_ready));
+        acks.set_key(std::make_pair(billy, cid.contract_ids[i]),
+            contract_ack_t(contract_ack_t::state_t::secondary_streaming));
+        acks.set_key(std::make_pair(carol, cid.contract_ids[i]),
+            contract_ack_t(contract_ack_t::state_t::secondary_streaming));
+    }
+
+    raft_config_t only_alice, everyone, non_voting;
+    for (const server_id_t &server : { alice, billy, carol }) {
+        raft_member_id_t member(generate_uuid());
+        test.state.member_ids[server] = member;
+        everyone.voting_members.insert(member);
+        if (server == alice) {
+            only_alice.voting_members.insert(member);
+            non_voting.voting_members.insert(member);
+        } else {
+            non_voting.non_voting_members.insert(member);
+        }
+    }
+
+    auto is_ready = [&](const raft_complex_config_t &config) {
+        return check_all_replicas_ready(
+            raft_member_t<table_raft_state_t>::state_and_config_t(
+                0, test.state, config),
+            &acks);
+    };
+    raft_complex_config_t config;
+
+    config.config = only_alice;
+    EXPECT_FALSE(is_ready(config)) << "the change has not started";
+    config.config = non_voting;
+    EXPECT_FALSE(is_ready(config)) << "the new replicas cannot vote yet";
+    config.new_config.set(everyone);
+    EXPECT_FALSE(is_ready(config)) << "the change is not finished";
+    config.new_config.reset();
+    config.config = everyone;
+    EXPECT_TRUE(is_ready(config));
 }
 
 } /* namespace unittest */

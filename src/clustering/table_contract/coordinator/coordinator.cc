@@ -80,7 +80,7 @@ bool contract_coordinator_t::check_all_replicas_ready(signal_t *interruptor) {
         bool ok;
         raft->get_latest_state()->apply_read(
         [&](const raft_member_t<table_raft_state_t>::state_and_config_t *state) {
-            ok = ::check_all_replicas_ready(state->state, acks);
+            ok = ::check_all_replicas_ready(*state, acks);
         });
         if (!ok) {
             return false;
@@ -103,7 +103,7 @@ bool contract_coordinator_t::check_outdated_all_replicas_ready(
     bool ok;
     raft->get_latest_state()->apply_read(
     [&](const raft_member_t<table_raft_state_t>::state_and_config_t *state) {
-        ok = ::check_all_replicas_ready(state->state, acks);
+        ok = ::check_all_replicas_ready(*state, acks);
     });
     return ok;
 }

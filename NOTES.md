@@ -35,6 +35,10 @@ same as in 2.4.5.
   * Show the versions of OpenSSL, zlib and curl in `rethinkdb --version`
   * Say which TLS certificate was refused, and why
   * Warn at startup about CA certificates with keys that are too short
+  * Report a table as ready only when its new replicas can also elect a leader.
+    Before, a table that was just moved or got more replicas could become
+    unavailable if one of its previous servers failed right after `wait` or
+    `table_status` said that all replicas were ready. Clusters only.
 * Build
   * Build on Windows with Visual Studio 2022 and MSVC v143
 * Files
